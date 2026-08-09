@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import express, { type Request, type Response } from 'express'
 import type { DashboardRole, Overview, PlayerPortalLanding, PlayerPortalOverview, PlayerTelemetry, SandboxSettingsSnapshot } from '../shared/types.js'
@@ -28,6 +29,8 @@ export interface CreateDashboardServerOptions {
   requestRestart: () => void
 }
 
+const MAX_MAP_TILE_BYTES = 1_048_576
+
 // Express 5 hops are only trusted when the operator opts in, e.g.
 // DASHBOARD_TRUST_PROXY=1 behind a single reverse proxy.
 function parseTrustProxy(value: string): boolean | number | string {
@@ -49,6 +52,10 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
   const loginAttempts = new Map<string, { count: number; resetAt: number }>()
   const playerLoginAttempts = new Map<string, { count: number; resetAt: number }>()
   const playerLoginAttemptsByIp = new Map<string, { count: number; resetAt: number }>()
+  const configuredMapTileRoot = process.env.DASHBOARD_MAP_TILE_ROOT?.trim()
+  const mapTileRoot = configuredMapTileRoot
+    ? resolve(configuredMapTileRoot)
+    : undefined
   const LOGIN_ATTEMPT_WINDOW_MS = 5 * 60_000
   let availableGameRoles: string[] = []
   const telemetryBridge = new TelemetryFtpBridge(appConfig.telemetryFtp, (snapshot, observedAt) => {
@@ -263,7 +270,7 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
     }
     const worldMap = worldMapById(request.params.mapId)
     const level = Number(request.params.level)
-    const match = /^(\d+)_(\d+)\.(webp|jpg)$/.exec(request.params.tile)
+    const match = /^(\d+)_(\d+)\.(webp|jpg|png)$/.exec(request.params.tile)
     const x = Number(match?.[1])
     const y = Number(match?.[2])
     if (!worldMap || !match || match[3] !== worldMap.tileFormat || !isValidWorldMapTile(worldMap, level, x, y)) {
@@ -271,20 +278,43 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
     }
 
     try {
-      const upstream = await fetch(worldMapUpstreamTileUrl(worldMap, level, x, y), {
-        headers: { 'User-Agent': 'PZ-RCON-Admin/0.1 map tile gateway' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(8_000),
-      })
-      if (!upstream.ok) return response.status(upstream.status === 404 ? 404 : 502).end()
+      let body: Buffer | undefined
+      let contentType = worldMap.contentType
+      if (mapTileRoot && worldMap.localTileDirectory) {
+        const localPath = resolve(
+          mapTileRoot,
+          worldMap.localTileDirectory,
+          String(level),
+          `${x}_${y}.${worldMap.tileFormat}`,
+        )
+        try {
+          const localStats = await stat(localPath)
+          if (!localStats.isFile() || localStats.size <= 0 || localStats.size > MAX_MAP_TILE_BYTES) {
+            return response.status(502).end()
+          }
+          body = await readFile(localPath)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return response.status(502).end()
+        }
+      }
 
-      const contentType = upstream.headers.get('content-type')?.split(';')[0]
-      const contentLength = Number(upstream.headers.get('content-length') ?? 0)
-      if (contentType !== worldMap.contentType || contentLength > 1_048_576) return response.status(502).end()
+      if (!body) {
+        const upstream = await fetch(worldMapUpstreamTileUrl(worldMap, level, x, y), {
+          headers: { 'User-Agent': 'PZ-RCON-Admin/0.1 map tile gateway' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(8_000),
+        })
+        if (!upstream.ok) return response.status(upstream.status === 404 ? 404 : 502).end()
 
-      const body = Buffer.from(await upstream.arrayBuffer())
-      if (!body.length || body.length > 1_048_576) return response.status(502).end()
-      response.setHeader('Content-Type', worldMap.contentType)
+        const upstreamContentType = upstream.headers.get('content-type')?.split(';')[0]
+        const contentLength = Number(upstream.headers.get('content-length') ?? 0)
+        if (upstreamContentType !== worldMap.upstreamContentType || contentLength > MAX_MAP_TILE_BYTES) return response.status(502).end()
+        contentType = worldMap.upstreamContentType
+        body = Buffer.from(await upstream.arrayBuffer())
+      }
+
+      if (!body.length || body.length > MAX_MAP_TILE_BYTES) return response.status(502).end()
+      response.setHeader('Content-Type', contentType)
       response.setHeader('Cache-Control', 'private, max-age=86400, stale-while-revalidate=604800')
       response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
       response.send(body)

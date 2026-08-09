@@ -1,5 +1,5 @@
 export type WorldMapId = '42.19' | '42.20'
-export type WorldMapTileFormat = 'webp' | 'jpg'
+export type WorldMapTileFormat = 'webp' | 'jpg' | 'png'
 
 export interface WorldMapDefinition {
   id: WorldMapId
@@ -11,9 +11,16 @@ export interface WorldMapDefinition {
   maxLevel: number
   tileRoute: string
   upstreamTileRoute: string
+  upstreamTileFormat: WorldMapTileFormat
+  upstreamContentType: 'image/webp' | 'image/jpeg' | 'image/png'
   tileFormat: WorldMapTileFormat
-  contentType: 'image/webp' | 'image/jpeg'
-  officialMapUrl: string
+  contentType: 'image/webp' | 'image/jpeg' | 'image/png'
+  localTileDirectory?: string
+  mapSourceName: string
+  mapSourceUrl: string
+  positionMapUrl: string
+  positionMapName: string
+  positionVersion?: string
 }
 
 const shared = {
@@ -23,7 +30,6 @@ const shared = {
   minLevel: 8,
   maxLevel: 15,
   tileRoute: '/map-tiles',
-  officialMapUrl: 'https://map.projectzomboid.com/',
 } as const
 
 export const WORLD_MAPS: Readonly<Record<WorldMapId, Readonly<WorldMapDefinition>>> = Object.freeze({
@@ -32,16 +38,30 @@ export const WORLD_MAPS: Readonly<Record<WorldMapId, Readonly<WorldMapDefinition
     id: '42.19',
     buildLabel: 'Build 42.19',
     upstreamTileRoute: 'https://map.projectzomboid.com/maps/42.19.0/base_top/layer0_files',
+    upstreamTileFormat: 'webp',
+    upstreamContentType: 'image/webp',
     tileFormat: 'webp',
     contentType: 'image/webp',
+    mapSourceName: 'Project Zomboid Map Project',
+    mapSourceUrl: 'https://map.projectzomboid.com/',
+    positionMapUrl: 'https://map.projectzomboid.com/',
+    positionMapName: 'Project Zomboid Map Project',
+    positionVersion: 'Build 42.19',
   }),
   '42.20': Object.freeze({
     ...shared,
     id: '42.20',
     buildLabel: 'Build 42.20',
     upstreamTileRoute: 'https://map.projectzomboid.com/maps/42.20.0/base_top/layer0_files',
-    tileFormat: 'jpg',
-    contentType: 'image/jpeg',
+    upstreamTileFormat: 'jpg',
+    upstreamContentType: 'image/jpeg',
+    tileFormat: 'png',
+    contentType: 'image/png',
+    localTileDirectory: '42.20',
+    mapSourceName: 'Build 42.20 game map',
+    mapSourceUrl: 'https://projectzomboid.com/',
+    positionMapUrl: 'https://fanmap42.com/',
+    positionMapName: 'FanMap42',
   }),
 })
 
@@ -98,11 +118,12 @@ export function worldMapTilePath(map: WorldMapDefinition, level: number, x: numb
 }
 
 export function worldMapUpstreamTileUrl(map: WorldMapDefinition, level: number, x: number, y: number): string {
-  return `${map.upstreamTileRoute}/${level}/${x}_${y}.${map.tileFormat}`
+  return `${map.upstreamTileRoute}/${level}/${x}_${y}.${map.upstreamTileFormat}`
 }
 
-export function officialWorldMapPositionUrl(map: WorldMapDefinition, position: WorldPosition, zoom = 12): string {
+export function worldMapPositionUrl(map: WorldMapDefinition, position: WorldPosition, zoom = 12): string {
   const coordinates = `${Math.round(position.x)}x${Math.round(position.y)}x${Math.round(zoom)}`
-  const query = new URLSearchParams({ version: map.buildLabel })
-  return `${map.officialMapUrl}?${query.toString()}&${coordinates}`
+  if (!map.positionVersion) return `${map.positionMapUrl}?${coordinates}`
+  const query = new URLSearchParams({ version: map.positionVersion })
+  return `${map.positionMapUrl}?${query.toString()}&${coordinates}`
 }

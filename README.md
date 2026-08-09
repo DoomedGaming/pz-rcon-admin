@@ -177,13 +177,26 @@ Only `http://` and `https://` links are accepted. These values contain no creden
 
 Authenticated player and administrator views include an interactive, pan-and-zoom map built from the latest position reported by deep telemetry. The player portal shows the signed-in survivor plus other **currently online** survivors with reported positions. Other players' offline last-known locations and non-map character telemetry remain administrator-only. The administrator console uses its separately protected overview and can show every survivor with a reported position. Online markers represent the latest live snapshot; offline markers in the admin view are explicitly labeled as a **last known** location with the snapshot age.
 
-The basemap is selected from the Project Zomboid Map Project's official top-down **Build 42.19** and **Build 42.20 stable** image pyramids using the authoritative server build reported by the telemetry companion. Both supported maps use the same 19,968 by 16,128 coordinate space, so game `x` and `y` map directly to image coordinates while `z` is shown as the reported floor. The dashboard does not guess when the build is missing or unsupported; it waits for a supported server version instead of showing potentially incorrect terrain.
+The basemap is selected from top-down **Build 42.19** and **Build 42.20 stable** image pyramids using the authoritative server build reported by the telemetry companion. Build 42.19 uses the Project Zomboid Map Project. Build 42.20 can use a self-hosted, versioned tile tree generated from licensed game files and falls back to the Project Zomboid Map Project when a local tile is absent. Both supported maps use the same 19,968 by 16,128 coordinate space, so game `x` and `y` map directly to image coordinates while `z` is shown as the reported floor. The dashboard does not guess when the build is missing or unsupported; it waits for a supported server version instead of showing potentially incorrect terrain.
 
-Browsers never contact the external tile host directly. Map images are requested through the dashboard's same-origin `/map-tiles` gateway, which requires either a valid player session or a valid administrator session. The gateway accepts only the two configured map IDs, their matching WebP or JPEG format, allowed zoom levels, and in-range tile coordinates; it is not a general-purpose proxy. Versioned gateway paths keep browser caches for the two maps separate. The gateway forwards no usernames, player records, or dashboard credentials to the map provider.
+Browsers never contact the external tile host directly. Map images are requested through the dashboard's same-origin `/map-tiles` gateway, which requires either a valid player session or a valid administrator session. The gateway accepts only the two configured map IDs, their matching WebP, JPEG, or PNG format, allowed zoom levels, and in-range tile coordinates; it is not a general-purpose proxy. Versioned gateway paths keep browser caches for the two maps separate. The gateway forwards no usernames, player records, or dashboard credentials to the map provider.
 
-Map imagery remains an external dependency on <https://map.projectzomboid.com/> and is displayed with attribution to the Project Zomboid Map Project and The Indie Stone. If that service or the network is unavailable, the dashboard keeps the survivor coordinates and last-update information visible instead of failing the rest of the portal.
+Set `DASHBOARD_MAP_TILE_ROOT` to the mounted tile root to enable local Build 42.20 delivery. The expected layout is `${DASHBOARD_MAP_TILE_ROOT}/42.20/{level}/{x}_{y}.png` for Deep Zoom levels 8 through 15. Keep that tree read-only inside the container; the authenticated gateway reads tiles but never modifies them.
 
-The hosted image pyramid is not documented as a general third-party tile API. Before making this dashboard public or serving it at scale, confirm permission for that use or generate and host a private top-down pyramid from game files you are licensed to use with the open-source [PZmap renderer](https://github.com/CalvyPZ/PZmap).
+In Compose, add the environment value and read-only bind together; setting a host environment variable does not create the mount:
+
+```yaml
+services:
+  dashboard:
+    environment:
+      DASHBOARD_MAP_TILE_ROOT: /app/map-tiles
+    volumes:
+      - /absolute/host/path/to/map-tiles/42.20:/app/map-tiles/42.20:ro
+```
+
+Map imagery remains an external dependency on <https://map.projectzomboid.com/> when a matching local tile is unavailable. The map footer identifies the configured source, links the matching community viewer, and carries The Indie Stone's required non-commercial fan-production attribution. If neither the local tree nor the external service is available, the dashboard keeps the survivor coordinates and last-update information visible instead of failing the rest of the portal.
+
+The external image pyramids are third-party services rather than APIs operated by this project. Before serving this dashboard at scale, confirm that the selected delivery source remains appropriate or generate and host a private top-down pyramid from game files you are licensed to use with the open-source [PZmap renderer](https://github.com/CalvyPZ/PZmap).
 
 **Custom-map limitation:** the supported basemaps cover the official Build 42.19 and Build 42.20 worlds only. They do not load arbitrary Workshop or private mod-map tiles. A survivor on added or replacement terrain may therefore appear over inaccurate vanilla imagery when coordinates overlap, or be reported as outside map coverage when they do not. Supporting a custom map requires an intentionally configured tile pyramid and coordinate offset for that map; the dashboard does not guess either value.
 

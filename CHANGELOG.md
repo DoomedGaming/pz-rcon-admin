@@ -8,6 +8,18 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-08-09
+
+### Added
+
+- Added an optional read-only local map-tile root for authenticated Build 42.20 imagery, with a fixed Project Zomboid Map Project fallback when a local tile is absent.
+- Added live route coverage for local tile delivery, fallback responses, cache and isolation headers, content types, upstream failures, and size limits.
+
+### Fixed
+
+- Restored Build 42.20 map imagery after the external image pyramid became unavailable, using versioned PNG paths that also bypass previously cached tile failures.
+- Corrected map-source links and added prominent non-commercial Project Zomboid attribution for locally hosted imagery.
+
 ## [0.8.3] - 2026-08-02
 
 ### Fixed
@@ -191,7 +203,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Corrected the GitHub Container Registry workflow's image build platform.
 
-[Unreleased]: https://github.com/DoomedGaming/pz-rcon-admin/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/DoomedGaming/pz-rcon-admin/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/DoomedGaming/pz-rcon-admin/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/DoomedGaming/pz-rcon-admin/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/DoomedGaming/pz-rcon-admin/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/DoomedGaming/pz-rcon-admin/compare/v0.8.0...v0.8.1

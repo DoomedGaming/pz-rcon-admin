@@ -21,4 +21,6 @@ Exact versions are recorded in `package-lock.json`. Copyright notices and comple
 
 Project Zomboid and its related names, game content, and assets belong to their respective owners. PZ RCON Admin is an unofficial community project and is not affiliated with or endorsed by The Indie Stone.
 
-Map imagery is provided by the external Project Zomboid Map Project and is not covered by the PZ RCON Admin license. Operators are responsible for confirming permission for their intended use or hosting a properly licensed map source.
+Map imagery is provided either from an operator-managed tile tree generated from licensed Project Zomboid game files or by the external Project Zomboid Map Project, which uses the open-source PZmap tooling. The imagery is not covered by the PZ RCON Admin license. Operators are responsible for confirming permission for their intended use and keeping self-hosted assets within The Indie Stone's terms.
+
+Thanks to The Indie Stone for creating Project Zomboid (<https://projectzomboid.com/>), which made this possible. This is an unofficial fan production for non-commercial purposes made under the [Indie Stone Terms](https://projectzomboid.com/blog/support/terms-conditions/).

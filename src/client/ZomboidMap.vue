@@ -5,8 +5,8 @@ import type { PlayerMapRecord } from '@shared/types'
 import {
   isValidWorldMapTile,
   isWorldPositionMapped,
-  officialWorldMapPositionUrl,
   worldMapForServerVersion,
+  worldMapPositionUrl,
   worldMapTilePath,
   type WorldMapDefinition,
   type WorldPosition,
@@ -75,9 +75,9 @@ function coordinates(position: WorldPosition): string {
   return `${position.x.toFixed(1)}, ${position.y.toFixed(1)}, z${position.z.toFixed(0)}`
 }
 
-function officialMapUrl(position: WorldPosition): string {
+function mapSourcePositionUrl(position: WorldPosition): string {
   const worldMap = activeWorldMap.value
-  return worldMap ? officialWorldMapPositionUrl(worldMap, position) : '#'
+  return worldMap ? worldMapPositionUrl(worldMap, position) : '#'
 }
 
 function clearLoadTimer() {
@@ -352,7 +352,7 @@ onBeforeUnmount(destroyViewer)
           <div><dt>Health</dt><dd>{{ selectedMarker.health !== undefined ? `${selectedMarker.health.toFixed(1)}%` : '—' }}</dd></div>
           <div><dt>Snapshot</dt><dd>{{ relativeTime(selectedMarker.updatedAt) }}</dd></div>
         </dl>
-        <a :href="officialMapUrl(selectedMarker.position)" target="_blank" rel="noreferrer">Open on official map ↗</a>
+        <a :href="mapSourcePositionUrl(selectedMarker.position)" target="_blank" rel="noreferrer">Open on {{ activeWorldMap.positionMapName }} ↗</a>
       </section>
     </template>
 
@@ -364,7 +364,10 @@ onBeforeUnmount(destroyViewer)
     <footer class="world-map-attribution">
       <span v-if="activeWorldMap">{{ activeWorldMap.buildLabel }} base map selected from server {{ serverVersion }}; custom-map areas may appear blank.</span>
       <span v-else>Base map unavailable until a supported server build is reported.</span>
-      <span>Map rendering: PZmap by CalvyPZ · Project Zomboid imagery © The Indie Stone Ltd.</span>
+      <span class="world-map-credits">
+        <span v-if="activeWorldMap">Map source: <a :href="activeWorldMap.mapSourceUrl" target="_blank" rel="noreferrer">{{ activeWorldMap.mapSourceName }}</a> · Community viewer: <a :href="activeWorldMap.positionMapUrl" target="_blank" rel="noreferrer">{{ activeWorldMap.positionMapName }}</a>.</span>
+        <span>Thanks to The Indie Stone for creating <a href="https://projectzomboid.com/" target="_blank" rel="noreferrer">Project Zomboid</a>, which made this possible. This is an unofficial fan production for non-commercial purposes made under the <a href="https://projectzomboid.com/blog/support/terms-conditions/" target="_blank" rel="noreferrer">Indie Stone Terms</a>.</span>
+      </span>
     </footer>
   </article>
 </template>

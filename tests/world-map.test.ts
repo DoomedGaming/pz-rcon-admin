@@ -4,9 +4,9 @@ import {
   WORLD_MAPS,
   isValidWorldMapTile,
   isWorldPositionMapped,
-  officialWorldMapPositionUrl,
   worldMapById,
   worldMapForServerVersion,
+  worldMapPositionUrl,
   worldMapTileGrid,
   worldMapTilePath,
   worldMapUpstreamTileUrl,
@@ -70,18 +70,18 @@ describe('Project Zomboid world map helpers', () => {
     expect(worldMapUpstreamTileUrl(map419, 15, 46, 26)).toBe(
       'https://map.projectzomboid.com/maps/42.19.0/base_top/layer0_files/15/46_26.webp',
     )
-    expect(worldMapTilePath(map420, 15, 46, 26)).toBe('/map-tiles/42.20/15/46_26.jpg')
+    expect(worldMapTilePath(map420, 15, 46, 26)).toBe('/map-tiles/42.20/15/46_26.png')
     expect(worldMapUpstreamTileUrl(map420, 15, 46, 26)).toBe(
       'https://map.projectzomboid.com/maps/42.20.0/base_top/layer0_files/15/46_26.jpg',
     )
   })
 
-  it('builds official map links with the selected version and rounded coordinates', () => {
-    expect(officialWorldMapPositionUrl(map419, { x: 11_955.680_664, y: 6_805.998_047, z: 0 })).toBe(
+  it('builds provider map links with the selected version and rounded coordinates', () => {
+    expect(worldMapPositionUrl(map419, { x: 11_955.680_664, y: 6_805.998_047, z: 0 })).toBe(
       'https://map.projectzomboid.com/?version=Build+42.19&11956x6806x12',
     )
-    expect(officialWorldMapPositionUrl(map420, { x: 10.4, y: 20.49, z: 3 }, 14.6)).toBe(
-      'https://map.projectzomboid.com/?version=Build+42.20&10x20x15',
+    expect(worldMapPositionUrl(map420, { x: 10.4, y: 20.49, z: 3 }, 14.6)).toBe(
+      'https://fanmap42.com/?10x20x15',
     )
   })
 

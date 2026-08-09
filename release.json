@@ -1,7 +1,7 @@
 {
-  "version": "0.8.3",
+  "version": "0.8.4",
   "telemetry": {
     "repository": "https://github.com/DoomedGaming/pz-rcon-admin-telemetry",
-    "version": "0.8.3"
+    "version": "0.8.4"
   }
 }
