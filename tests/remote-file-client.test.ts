@@ -6,6 +6,7 @@ const sftp = vi.hoisted(() => ({
   get: vi.fn().mockResolvedValue(Buffer.alloc(0)),
   put: vi.fn().mockResolvedValue('ok'),
   stat: vi.fn().mockResolvedValue({ size: 1234 }),
+  list: vi.fn().mockResolvedValue([{ name: 'server.log', type: '-', size: 42, modifyTime: 123456789 }]),
   end: vi.fn().mockResolvedValue(true),
 }))
 
@@ -15,6 +16,7 @@ vi.mock('ssh2-sftp-client', () => ({
     get = sftp.get
     put = sftp.put
     stat = sftp.stat
+    list = sftp.list
     end = sftp.end
   },
 }))
@@ -59,6 +61,9 @@ describe('remote server-file client', () => {
     await client.downloadTo(destination, 'World/Server/servertest.ini')
     await client.uploadFrom(Readable.from('request'), 'World/Lua/PZRconAdminTelemetry/control.txt')
     await expect(client.size('World/db/servertest.db')).resolves.toBe(1234)
+    await expect(client.list('World/Logs')).resolves.toEqual([{
+      name: 'server.log', type: 'file', size: 42, modifiedAtMs: 123456789,
+    }])
     await client.close()
 
     expect(sftp.get).toHaveBeenCalledWith('World/Server/servertest.ini', destination)

@@ -14,11 +14,19 @@ export interface RemoteFileAccessOptions {
   hostKeySha256?: string
 }
 
+export interface RemoteFileEntry {
+  name: string
+  type: 'file' | 'directory' | 'other'
+  size: number
+  modifiedAtMs?: number
+}
+
 export interface RemoteFileClient {
   access(options: RemoteFileAccessOptions): Promise<unknown>
   downloadTo(destination: Writable | string, remotePath: string): Promise<unknown>
   uploadFrom(source: Readable, remotePath: string): Promise<unknown>
   size(remotePath: string): Promise<number>
+  list(remotePath: string): Promise<RemoteFileEntry[]>
   close(): Promise<void> | void
 }
 
@@ -40,6 +48,15 @@ class FtpRemoteFileClient implements RemoteFileClient {
 
   size(remotePath: string) {
     return this.client.size(remotePath)
+  }
+
+  async list(remotePath: string): Promise<RemoteFileEntry[]> {
+    return (await this.client.list(remotePath)).map((entry) => ({
+      name: entry.name,
+      type: entry.isFile ? 'file' : entry.isDirectory ? 'directory' : 'other',
+      size: entry.size,
+      modifiedAtMs: entry.modifiedAt?.getTime(),
+    }))
   }
 
   close() {
@@ -79,6 +96,15 @@ class SftpRemoteFileClient implements RemoteFileClient {
 
   async size(remotePath: string) {
     return (await this.client.stat(remotePath)).size
+  }
+
+  async list(remotePath: string): Promise<RemoteFileEntry[]> {
+    return (await this.client.list(remotePath)).map((entry) => ({
+      name: entry.name,
+      type: entry.type === '-' ? 'file' : entry.type === 'd' ? 'directory' : 'other',
+      size: entry.size,
+      modifiedAtMs: entry.modifyTime,
+    }))
   }
 
   async close() {

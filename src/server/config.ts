@@ -46,6 +46,15 @@ const dashboardPassword = process.env.DASHBOARD_PASSWORD || (playerAuthEnabled
 const dashboardSessionSecret = process.env.DASHBOARD_SESSION_SECRET || dashboardPassword || 'local-development-only'
 const legacyGportalUrl = process.env.GPORTAL_SERVER_URL
 const restartBridgeToken = secretFile(process.env.PZ_RESTART_BRIDGE_TOKEN_FILE)
+const startupLogSourcePath = (process.env.PZ_CONFIG_FTP_PATH || process.env.PZ_TELEMETRY_FTP_PATH || 'World/Server/servertest.ini')
+  .replace(/\\/g, '/')
+const startupLogSegments = startupLogSourcePath.split('/').filter(Boolean)
+const startupLogWorldIndex = startupLogSegments.lastIndexOf('World')
+const startupLogDirectory = process.env.PZ_STARTUP_LOG_DIR?.trim() || (
+  startupLogWorldIndex >= 0
+    ? [...startupLogSegments.slice(0, startupLogWorldIndex + 1), 'Logs'].join('/')
+    : 'World/Logs'
+)
 
 export const appConfig = {
   host: process.env.HOST || '127.0.0.1',
@@ -123,6 +132,18 @@ export const appConfig = {
     panelUrl: process.env.GTX_PANEL_URL?.trim() || '',
     username: process.env.GTX_PANEL_USER || process.env.PZ_TELEMETRY_FTP_USER || '',
     password: process.env.GTX_PANEL_PASSWORD || process.env.PZ_TELEMETRY_FTP_PASSWORD || '',
+  },
+  startupLog: {
+    transport: telemetryFileTransport,
+    host: process.env.PZ_TELEMETRY_FTP_HOST || '',
+    port: int(process.env.PZ_TELEMETRY_FTP_PORT, telemetryFileTransport === 'sftp' ? 22 : 21),
+    user: process.env.PZ_TELEMETRY_FTP_USER || '',
+    password: process.env.PZ_TELEMETRY_FTP_PASSWORD || '',
+    secure: ftpSecure(process.env.PZ_TELEMETRY_FTP_SECURE),
+    hostKeySha256: process.env.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 || undefined,
+    directory: startupLogDirectory,
+    expectedWorld: process.env.PZ_PLAYER_DB_WORLD || 'servertest',
+    expectedRconPort: int(process.env.PZ_RCON_PORT || ini.RCONPort, 0),
   },
   discordModerationWebhookUrl: process.env.PZ_DISCORD_MOD_WEBHOOK_URL || '',
   adminPublicUrl: normalizePublicAdminUrl(process.env.PZ_ADMIN_PUBLIC_URL),

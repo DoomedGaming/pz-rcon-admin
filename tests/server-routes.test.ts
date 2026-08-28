@@ -47,6 +47,13 @@ beforeAll(async () => {
   process.env.PZ_RCON_PORT = '27015'
   process.env.PZ_RCON_PASSWORD = 'route-test-rcon-password'
   process.env.PZ_DEMO = 'true'
+  process.env.PZ_TELEMETRY_FTP_HOST = 'sftp.example.test'
+  process.env.PZ_TELEMETRY_FTP_PORT = '22'
+  process.env.PZ_TELEMETRY_FTP_USER = 'route-test-sftp-user'
+  process.env.PZ_TELEMETRY_FTP_PASSWORD = 'route-test-sftp-password'
+  process.env.PZ_TELEMETRY_FILE_TRANSPORT = 'sftp'
+  process.env.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 = 'SHA256:H2X+5KSiOa1EfIdan/T3vxWRGGoJ6e8kJedtn0XlHhE='
+  process.env.PZ_CONFIG_FTP_PATH = 'service/World/Server/servertest.ini'
   const restartTokenFile = join(scratch, 'restart-bridge-token')
   writeFileSync(restartTokenFile, RESTART_BRIDGE_TOKEN)
   process.env.PZ_RESTART_BRIDGE_TOKEN_FILE = restartTokenFile

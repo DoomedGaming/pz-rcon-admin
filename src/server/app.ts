@@ -23,12 +23,20 @@ import { ServerConfigFtpBridge } from './server-config-ftp.js'
 import { normalizeSandboxValue, SandboxControlBridge, sandboxSettingsFromValues } from './sandbox-control.js'
 import { DiscordModerationNotifier, type ModerationNotification } from './discord-moderation.js'
 import { GtxProviderClient, gtxProviderConfigured, type GtxRestartResult } from './gtx-provider.js'
+import { StartupLogMonitor, startupLogConfigured, type StartupLogBaseline, type StartupLogInspection } from './startup-log.js'
 
 export interface CreateDashboardServerOptions {
   // Invoked after a secure-configuration save has been acknowledged; the
   // entry point stops its timers and exits so the supervisor restarts us.
   requestRestart: () => void
   gtxProviderFactory?: () => Pick<GtxProviderClient, 'restart'>
+  startupLogMonitorFactory?: () => Pick<StartupLogMonitor, 'captureBaseline' | 'inspect'>
+}
+
+interface RestartLogAttempt {
+  id: string
+  requestedAt: string
+  baseline: StartupLogBaseline
 }
 
 const MAX_MAP_TILE_BYTES = 1_048_576
@@ -81,6 +89,7 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
   let setupSaved = false
   let configurationRestartScheduled = false
   let providerRestartInProgress = false
+  let restartLogAttempt: RestartLogAttempt | undefined
   const setupRequired = !appConfig.secureConfig.configured && !(
     appConfig.dashboardPassword
     && appConfig.rcon.host
@@ -244,7 +253,13 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
   }
 
   function restartBridgeConfigured(): boolean {
-    return Boolean(appConfig.restartBridgeToken) && gtxProviderConfigured(appConfig.gtxProvider)
+    return Boolean(appConfig.restartBridgeToken)
+      && gtxProviderConfigured(appConfig.gtxProvider)
+      && startupLogConfigured(appConfig.startupLog)
+  }
+
+  function startupLogMonitor(): Pick<StartupLogMonitor, 'captureBaseline' | 'inspect'> {
+    return options.startupLogMonitorFactory?.() ?? new StartupLogMonitor(appConfig.startupLog)
   }
 
   app.get('/api/internal/gtx/restart/status', async (request, response) => {
@@ -269,6 +284,30 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
     })
   })
 
+  app.get('/api/internal/gtx/restart/log/:attemptId', async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store')
+    if (!restartBridgeAuthenticated(request)) return response.status(401).json({ error: 'Invalid restart bridge token' })
+    const attempt = restartLogAttempt
+    if (!attempt || request.params.attemptId !== attempt.id) {
+      return response.status(404).json({ error: 'Restart startup-log attempt was not found' })
+    }
+
+    try {
+      const result: StartupLogInspection = await startupLogMonitor().inspect(attempt.baseline, attempt.requestedAt)
+      response.json({
+        target: {
+          serviceId: appConfig.gtxProvider.serviceId,
+          serviceName: appConfig.gtxProvider.serviceName,
+          panelUrl: appConfig.gtxProvider.panelUrl,
+        },
+        attemptId: attempt.id,
+        ...result,
+      })
+    } catch (error) {
+      response.status(502).json({ error: `Project Zomboid startup log could not be read: ${errorMessage(error)}` })
+    }
+  })
+
   app.post('/api/internal/gtx/restart', async (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
     if (!restartBridgeAuthenticated(request)) return response.status(401).json({ error: 'Invalid restart bridge token' })
@@ -277,6 +316,7 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
 
     providerRestartInProgress = true
     let result: GtxRestartResult | undefined
+    let attempt: RestartLogAttempt | undefined
     try {
       const players = await rcon.pollPlayers()
       if (players === null) throw new Error('RCON player check failed; GTX was not contacted')
@@ -285,6 +325,13 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
         return response.status(409).json({ error: `Refusing restart while ${players.length} players are connected`, players: players.length })
       }
 
+      const baseline = await startupLogMonitor().captureBaseline()
+      attempt = {
+        id: randomBytes(18).toString('hex'),
+        requestedAt: new Date().toISOString(),
+        baseline,
+      }
+      restartLogAttempt = attempt
       await rcon.send('save')
       const provider = options.gtxProviderFactory?.() ?? new GtxProviderClient(appConfig.gtxProvider)
       result = await provider.restart()
@@ -303,10 +350,12 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
         saved: true,
         providerAccepted,
         providerAcknowledgement: result.providerAcknowledgement,
+        startupLogAttemptId: attempt.id,
         requestedAt: result.requestedAt,
         acceptedAt: result.acceptedAt,
       })
     } catch (error) {
+      if (!result && restartLogAttempt?.id === attempt?.id) restartLogAttempt = undefined
       store.addAudit({
         category: 'server',
         action: 'gtx-restart',
