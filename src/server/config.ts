@@ -25,6 +25,12 @@ const int = (value: string | undefined, fallback: number) => {
   const parsed = Number(value)
   return Number.isInteger(parsed) ? parsed : fallback
 }
+const secretFile = (path: string | undefined): string => {
+  if (!path) return ''
+  const value = readFileSync(path, 'utf8').trim()
+  if (!value || value.length > 512) throw new Error('Restart bridge token file is empty or invalid')
+  return value
+}
 const ftpSecure = (value: string | undefined): boolean | 'implicit' => value === 'implicit' ? 'implicit' : value === 'true'
 const telemetryFileTransport = normalizeRemoteFileTransport(process.env.PZ_TELEMETRY_FILE_TRANSPORT)
 const playerDatabaseFileTransport = normalizeRemoteFileTransport(
@@ -39,6 +45,7 @@ const dashboardPassword = process.env.DASHBOARD_PASSWORD || (playerAuthEnabled
   : '')
 const dashboardSessionSecret = process.env.DASHBOARD_SESSION_SECRET || dashboardPassword || 'local-development-only'
 const legacyGportalUrl = process.env.GPORTAL_SERVER_URL
+const restartBridgeToken = secretFile(process.env.PZ_RESTART_BRIDGE_TOKEN_FILE)
 
 export const appConfig = {
   host: process.env.HOST || '127.0.0.1',
@@ -108,6 +115,14 @@ export const appConfig = {
   provider: {
     name: publicText(process.env.PZ_PROVIDER_NAME, 80) || (legacyGportalUrl ? 'G-Portal' : 'Server provider'),
     url: publicHttpUrl(process.env.PZ_PROVIDER_URL || legacyGportalUrl),
+  },
+  restartBridgeToken,
+  gtxProvider: {
+    serviceId: int(process.env.GTX_SERVICE_ID, 0),
+    serviceName: process.env.GTX_SERVICE_NAME?.trim() || '',
+    panelUrl: process.env.GTX_PANEL_URL?.trim() || '',
+    username: process.env.GTX_PANEL_USER || process.env.PZ_TELEMETRY_FTP_USER || '',
+    password: process.env.GTX_PANEL_PASSWORD || process.env.PZ_TELEMETRY_FTP_PASSWORD || '',
   },
   discordModerationWebhookUrl: process.env.PZ_DISCORD_MOD_WEBHOOK_URL || '',
   adminPublicUrl: normalizePublicAdminUrl(process.env.PZ_ADMIN_PUBLIC_URL),

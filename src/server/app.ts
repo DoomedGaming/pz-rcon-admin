@@ -22,11 +22,13 @@ import { normalizePlayerTelemetry, TelemetryFtpBridge } from './telemetry.js'
 import { ServerConfigFtpBridge } from './server-config-ftp.js'
 import { normalizeSandboxValue, SandboxControlBridge, sandboxSettingsFromValues } from './sandbox-control.js'
 import { DiscordModerationNotifier, type ModerationNotification } from './discord-moderation.js'
+import { GtxProviderClient, gtxProviderConfigured, type GtxRestartResult } from './gtx-provider.js'
 
 export interface CreateDashboardServerOptions {
   // Invoked after a secure-configuration save has been acknowledged; the
   // entry point stops its timers and exits so the supervisor restarts us.
   requestRestart: () => void
+  gtxProviderFactory?: () => Pick<GtxProviderClient, 'restart'>
 }
 
 const MAX_MAP_TILE_BYTES = 1_048_576
@@ -78,6 +80,7 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
   let setupToken = appConfig.secureConfig.configured ? '' : randomBytes(24).toString('base64url')
   let setupSaved = false
   let configurationRestartScheduled = false
+  let providerRestartInProgress = false
   const setupRequired = !appConfig.secureConfig.configured && !(
     appConfig.dashboardPassword
     && appConfig.rcon.host
@@ -233,6 +236,84 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
     if (setupSaved) return response.status(503).json({ error: 'Secure configuration saved. Restart the dashboard to activate it.' })
     if (setupRequired) return response.status(503).json({ error: 'Initial secure setup is required' })
     next()
+  })
+
+  function restartBridgeAuthenticated(request: Request): boolean {
+    const match = request.get('authorization')?.match(/^Bearer\s+([^\s]+)$/i)
+    return Boolean(match && tokenMatches(match[1], appConfig.restartBridgeToken))
+  }
+
+  function restartBridgeConfigured(): boolean {
+    return Boolean(appConfig.restartBridgeToken) && gtxProviderConfigured(appConfig.gtxProvider)
+  }
+
+  app.get('/api/internal/gtx/restart/status', async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store')
+    if (!restartBridgeAuthenticated(request)) return response.status(401).json({ error: 'Invalid restart bridge token' })
+    const players = await rcon.pollPlayers()
+    const connection = rcon.getState()
+    response.json({
+      configured: restartBridgeConfigured(),
+      inProgress: providerRestartInProgress,
+      target: {
+        serviceId: appConfig.gtxProvider.serviceId,
+        serviceName: appConfig.gtxProvider.serviceName,
+        panelUrl: appConfig.gtxProvider.panelUrl,
+      },
+      rcon: {
+        connected: connection.connected,
+        hostConfigured: connection.hostConfigured,
+        lastPollAt: connection.lastPollAt,
+        players: players?.length ?? null,
+      },
+    })
+  })
+
+  app.post('/api/internal/gtx/restart', async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store')
+    if (!restartBridgeAuthenticated(request)) return response.status(401).json({ error: 'Invalid restart bridge token' })
+    if (!restartBridgeConfigured()) return response.status(503).json({ error: 'GTX restart control is not configured' })
+    if (providerRestartInProgress) return response.status(409).json({ error: 'A GTX restart is already in progress' })
+
+    providerRestartInProgress = true
+    let result: GtxRestartResult | undefined
+    try {
+      const players = await rcon.pollPlayers()
+      if (players === null) throw new Error('RCON player check failed; GTX was not contacted')
+      if (players.length > 0) {
+        store.addAudit({ category: 'server', action: 'gtx-restart-refused', success: false, detail: `${players.length} players connected` })
+        return response.status(409).json({ error: `Refusing restart while ${players.length} players are connected`, players: players.length })
+      }
+
+      await rcon.send('save')
+      const provider = options.gtxProviderFactory?.() ?? new GtxProviderClient(appConfig.gtxProvider)
+      result = await provider.restart()
+      store.addAudit({
+        category: 'server',
+        action: 'gtx-restart',
+        target: `${result.serviceName} #${result.serviceId}`,
+        command: 'save; provider restart',
+        success: true,
+      })
+      response.status(202).json({
+        target: { serviceId: result.serviceId, serviceName: result.serviceName, panelUrl: result.panelUrl },
+        playersBefore: 0,
+        saved: true,
+        providerAccepted: true,
+        acceptedAt: result.acceptedAt,
+      })
+    } catch (error) {
+      store.addAudit({
+        category: 'server',
+        action: 'gtx-restart',
+        target: `${appConfig.gtxProvider.serviceName} #${appConfig.gtxProvider.serviceId}`,
+        success: false,
+        detail: errorMessage(error),
+      })
+      response.status(502).json({ error: errorMessage(error) })
+    } finally {
+      providerRestartInProgress = false
+    }
   })
 
   function redactCommand(command: string): string {

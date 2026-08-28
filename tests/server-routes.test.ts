@@ -6,7 +6,9 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const DASHBOARD_PASSWORD = 'route-test-dashboard-password'
+const RESTART_BRIDGE_TOKEN = 'route-test-restart-token-0123456789'
 const nativeFetch = globalThis.fetch.bind(globalThis)
+const providerRestart = vi.fn()
 
 let server: Server
 let baseUrl = ''
@@ -45,6 +47,14 @@ beforeAll(async () => {
   process.env.PZ_RCON_PORT = '27015'
   process.env.PZ_RCON_PASSWORD = 'route-test-rcon-password'
   process.env.PZ_DEMO = 'true'
+  const restartTokenFile = join(scratch, 'restart-bridge-token')
+  writeFileSync(restartTokenFile, RESTART_BRIDGE_TOKEN)
+  process.env.PZ_RESTART_BRIDGE_TOKEN_FILE = restartTokenFile
+  process.env.GTX_SERVICE_ID = '876808'
+  process.env.GTX_SERVICE_NAME = 'Doomed Gaming'
+  process.env.GTX_PANEL_URL = 'https://gamepanel.gtxgaming.co.uk/Service/Home/876808'
+  process.env.GTX_PANEL_USER = 'route-test-panel-user'
+  process.env.GTX_PANEL_PASSWORD = 'route-test-panel-password'
   const mapTileRoot = join(scratch, 'map-tiles')
   process.env.DASHBOARD_MAP_TILE_ROOT = mapTileRoot
   const localTileDirectory = join(mapTileRoot, '42.20', '15')
@@ -54,7 +64,10 @@ beforeAll(async () => {
 
   // The env above must be set before the config module first loads.
   const { createDashboardServer } = await import('../src/server/app.js')
-  const { app, setupRequired } = createDashboardServer({ requestRestart: () => {} })
+  const { app, setupRequired } = createDashboardServer({
+    requestRestart: () => {},
+    gtxProviderFactory: () => ({ restart: providerRestart }),
+  })
   expect(setupRequired).toBe(false)
   server = app.listen(0, '127.0.0.1')
   await new Promise((resolve) => server.once('listening', resolve))
@@ -71,6 +84,34 @@ describe('dashboard HTTP surface', () => {
     const response = await request('/api/health')
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true })
+  })
+
+  it('protects the internal GTX restart endpoint with its own bearer token', async () => {
+    const response = await request('/api/internal/gtx/restart', { method: 'POST' })
+    expect(response.status).toBe(401)
+    expect(providerRestart).not.toHaveBeenCalled()
+  })
+
+  it('reports the authoritative RCON player count to the protected restart bridge', async () => {
+    const response = await request('/api/internal/gtx/restart/status', {
+      headers: { Authorization: `Bearer ${RESTART_BRIDGE_TOKEN}` },
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      configured: true,
+      target: { serviceId: 876808, serviceName: 'Doomed Gaming' },
+      rcon: { connected: true, hostConfigured: true, players: 2 },
+    })
+  })
+
+  it('refuses an authenticated GTX restart while players are connected', async () => {
+    const response = await request('/api/internal/gtx/restart', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESTART_BRIDGE_TOKEN}` },
+    })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ players: 2 })
+    expect(providerRestart).not.toHaveBeenCalled()
   })
 
   it('reports that setup is complete for an env-configured instance', async () => {
