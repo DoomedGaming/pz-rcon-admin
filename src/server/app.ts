@@ -288,18 +288,22 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
       await rcon.send('save')
       const provider = options.gtxProviderFactory?.() ?? new GtxProviderClient(appConfig.gtxProvider)
       result = await provider.restart()
+      const providerAccepted = result.providerAcknowledgement === 'accepted'
       store.addAudit({
         category: 'server',
         action: 'gtx-restart',
         target: `${result.serviceName} #${result.serviceId}`,
         command: 'save; provider restart',
         success: true,
+        detail: providerAccepted ? undefined : 'GTX response timed out; restart lifecycle verification required',
       })
       response.status(202).json({
         target: { serviceId: result.serviceId, serviceName: result.serviceName, panelUrl: result.panelUrl },
         playersBefore: 0,
         saved: true,
-        providerAccepted: true,
+        providerAccepted,
+        providerAcknowledgement: result.providerAcknowledgement,
+        requestedAt: result.requestedAt,
         acceptedAt: result.acceptedAt,
       })
     } catch (error) {

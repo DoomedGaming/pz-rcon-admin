@@ -15,7 +15,9 @@ export interface GtxRestartResult {
   serviceId: number
   serviceName: string
   panelUrl: string
-  acceptedAt: string
+  providerAcknowledgement: 'accepted' | 'timeout'
+  requestedAt: string
+  acceptedAt?: string
 }
 
 export interface GtxVerificationResult {
@@ -88,6 +90,13 @@ function explicitCallbackFailure(payload: unknown): boolean {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
   return record.success === false || record.Success === false || record.ok === false
+}
+
+function isRequestTimeout(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const { name, message } = error as { name?: unknown; message?: unknown }
+  if (name === 'TimeoutError') return true
+  return name === 'AbortError' && typeof message === 'string' && /abort|timeout/i.test(message)
 }
 
 class CookieJar {
@@ -217,17 +226,30 @@ export class GtxProviderClient {
     const verified = await this.verify()
 
     const callbackUrl = new URL('/Aspx/Interface/Base/CallBacks/ServiceManager.aspx/Restart', GTX_PANEL_ORIGIN)
-    const response = await this.request(callbackUrl, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json; charset=utf-8',
-        Origin: GTX_PANEL_ORIGIN,
-        Referer: this.serviceUrl.href,
-        'X-Requested-With': 'XMLHttpRequest',
-      },
-      body: JSON.stringify({ serviceId: this.config.serviceId }),
-    })
+    const requestedAt = new Date().toISOString()
+    let response: Response
+    try {
+      response = await this.request(callbackUrl, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json; charset=utf-8',
+          Origin: GTX_PANEL_ORIGIN,
+          Referer: this.serviceUrl.href,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ serviceId: this.config.serviceId }),
+      })
+    } catch (error) {
+      if (!isRequestTimeout(error)) throw error
+      return {
+        serviceId: verified.serviceId,
+        serviceName: verified.serviceName,
+        panelUrl: verified.panelUrl,
+        providerAcknowledgement: 'timeout',
+        requestedAt,
+      }
+    }
     if (!response.ok) throw new Error('GTX rejected the restart request')
 
     const contentType = response.headers.get('content-type') ?? ''
@@ -248,6 +270,8 @@ export class GtxProviderClient {
       serviceId: verified.serviceId,
       serviceName: verified.serviceName,
       panelUrl: verified.panelUrl,
+      providerAcknowledgement: 'accepted',
+      requestedAt,
       acceptedAt: new Date().toISOString(),
     }
   }

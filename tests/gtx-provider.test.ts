@@ -51,8 +51,58 @@ describe('GTX provider restart client', () => {
     })
 
     const result = await new GtxProviderClient(config, fetcher as typeof fetch).restart()
-    expect(result).toMatchObject({ serviceId: 876808, serviceName: 'Doomed Gaming', panelUrl: config.panelUrl })
+    expect(result).toMatchObject({
+      serviceId: 876808,
+      serviceName: 'Doomed Gaming',
+      panelUrl: config.panelUrl,
+      providerAcknowledgement: 'accepted',
+    })
+    expect(result.acceptedAt).toBeTruthy()
     expect(fetcher).toHaveBeenCalledTimes(4)
+  })
+
+  it('returns an indeterminate acknowledgement when only the restart callback times out', async () => {
+    const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = urlOf(input)
+      if (url.pathname === '/Login' && !init?.method) {
+        return new Response('<form action="/Login"><input name="__RequestVerificationToken" value="token"></form>')
+      }
+      if (url.pathname === '/Login') return new Response('', { status: 302, headers: { 'Set-Cookie': 'Auth=two; Path=/' } })
+      if (url.pathname === '/Service/Home/876808') {
+        return new Response('<h1>Doomed Gaming</h1><p>Service #876808</p>')
+      }
+      if (url.pathname.endsWith('/ServiceManager.aspx/Restart')) {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+      }
+      throw new Error(`Unexpected test URL: ${url.pathname}`)
+    })
+
+    const result = await new GtxProviderClient(config, fetcher as typeof fetch).restart()
+    expect(result).toMatchObject({
+      serviceId: 876808,
+      serviceName: 'Doomed Gaming',
+      providerAcknowledgement: 'timeout',
+    })
+    expect(result.acceptedAt).toBeUndefined()
+    expect(result.requestedAt).toBeTruthy()
+  })
+
+  it('still fails on a non-timeout restart callback error', async () => {
+    const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = urlOf(input)
+      if (url.pathname === '/Login' && !init?.method) {
+        return new Response('<form action="/Login"><input name="__RequestVerificationToken" value="token"></form>')
+      }
+      if (url.pathname === '/Login') return new Response('', { status: 302, headers: { 'Set-Cookie': 'Auth=two; Path=/' } })
+      if (url.pathname === '/Service/Home/876808') {
+        return new Response('<h1>Doomed Gaming</h1><p>Service #876808</p>')
+      }
+      if (url.pathname.endsWith('/ServiceManager.aspx/Restart')) throw new TypeError('network unavailable')
+      throw new Error(`Unexpected test URL: ${url.pathname}`)
+    })
+
+    await expect(new GtxProviderClient(config, fetcher as typeof fetch).restart())
+      .rejects.toThrow('network unavailable')
   })
 
   it('refuses to call restart when the service identity does not match', async () => {
