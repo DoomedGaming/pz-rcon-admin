@@ -1,6 +1,5 @@
-import type { Writable } from 'node:stream'
-import { Client, type AccessOptions } from 'basic-ftp'
 import { LimitedTextSink } from './limited-text-sink.js'
+import { createRemoteFileClient, type RemoteFileClient, type RemoteFileTransport } from './remote-file-client.js'
 import type { PlayerTelemetry } from '../shared/types.js'
 
 const MAX_SNAPSHOT_BYTES = 512 * 1024
@@ -21,11 +20,13 @@ export interface TelemetrySnapshot {
 }
 
 export interface TelemetryFtpConfig {
+  transport?: RemoteFileTransport
   host: string
   port: number
   user: string
   password: string
-  secure: AccessOptions['secure']
+  secure: boolean | 'implicit'
+  hostKeySha256?: string
   remotePath: string
   pollSeconds: number
 }
@@ -40,13 +41,6 @@ export interface TelemetryBridgeState {
   lastError?: string
   playerCount: number
   serverVersion?: string
-}
-
-interface FtpClient {
-  ftp: { verbose: boolean }
-  access(options: AccessOptions): Promise<unknown>
-  downloadTo(destination: Writable, remotePath: string): Promise<unknown>
-  close(): void
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -209,7 +203,7 @@ export class TelemetryFtpBridge {
   constructor(
     private readonly config: TelemetryFtpConfig,
     private readonly importSnapshot: (snapshot: TelemetrySnapshot, observedAt: Date) => Promise<void> | void,
-    private readonly clientFactory: () => FtpClient = () => new Client(),
+    private readonly clientFactory: () => Pick<RemoteFileClient, 'access' | 'downloadTo' | 'close'> = () => createRemoteFileClient(config.transport ?? 'ftp'),
   ) {
     this.configured = Boolean(config.host && config.user && config.password && config.remotePath)
     this.state = {
@@ -232,13 +226,13 @@ export class TelemetryFtpBridge {
     this.state.lastCheckedAt = checkedAt.toISOString()
 
     try {
-      client.ftp.verbose = false
       await client.access({
         host: this.config.host,
         port: this.config.port,
         user: this.config.user,
         password: this.config.password,
         secure: this.config.secure,
+        hostKeySha256: this.config.hostKeySha256,
       })
       const sink = new LimitedTextSink(MAX_SNAPSHOT_BYTES, 'Telemetry snapshot exceeds 512 KiB')
       await client.downloadTo(sink, this.config.remotePath)
@@ -261,7 +255,7 @@ export class TelemetryFtpBridge {
       this.state.lastError = error instanceof Error ? error.message : 'Telemetry FTP sync failed'
       return false
     } finally {
-      client.close()
+      await client.close()
       this.inFlight = false
     }
   }

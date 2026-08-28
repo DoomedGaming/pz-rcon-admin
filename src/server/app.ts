@@ -548,11 +548,11 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
       integrations: {
         configFile: Boolean(appConfig.configPath || serverConfigState.configLoaded),
         sandboxFile: Boolean(appConfig.sandboxPath || serverConfigState.sandboxLoaded),
-        configSource: appConfig.configPath ? 'local' : serverConfigState.configLoaded ? 'ftp' : 'none',
+        configSource: appConfig.configPath ? 'local' : serverConfigState.configLoaded ? appConfig.serverConfigFtp.transport : 'none',
         configLastSyncAt: serverConfigState.lastSyncAt,
         configLastError: serverConfigState.lastError,
         telemetry: Boolean(appConfig.telemetryToken || telemetryState.configured),
-        telemetrySource: telemetryState.configured ? 'ftp' : appConfig.telemetryToken ? 'http' : 'none',
+        telemetrySource: telemetryState.configured ? appConfig.telemetryFtp.transport : appConfig.telemetryToken ? 'http' : 'none',
         telemetryConnected: telemetryState.connected,
         telemetryLastSyncAt: telemetryState.lastSyncAt,
         telemetryLastSnapshotAt: telemetryState.lastSnapshotAt,
@@ -611,7 +611,7 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
       sources: {
         ini: Boolean(appConfig.configPath || serverConfigState.configLoaded),
         sandbox: Boolean(appConfig.sandboxPath || serverConfigState.sandboxLoaded),
-        source: appConfig.configPath ? 'local' : serverConfigState.configLoaded ? 'ftp' : 'none',
+        source: appConfig.configPath ? 'local' : serverConfigState.configLoaded ? appConfig.serverConfigFtp.transport : 'none',
         lastSyncAt: serverConfigState.lastSyncAt,
         lastError: serverConfigState.lastError,
       },

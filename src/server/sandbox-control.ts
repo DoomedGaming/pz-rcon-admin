@@ -1,29 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { Readable, type Writable } from 'node:stream'
-import { Client, type AccessOptions } from 'basic-ftp'
+import { Readable } from 'node:stream'
 import { LimitedTextSink } from './limited-text-sink.js'
+import { createRemoteFileClient, type RemoteFileClient, type RemoteFileTransport } from './remote-file-client.js'
 import type { SandboxSettingState } from '../shared/types.js'
 
 const MAX_STATUS_BYTES = 64 * 1024
 const MAX_VALUE_BYTES = 4096
 
 export interface SandboxControlConfig {
+  transport?: RemoteFileTransport
   host: string
   port: number
   user: string
   password: string
-  secure: AccessOptions['secure']
+  secure: boolean | 'implicit'
+  hostKeySha256?: string
   telemetryPath: string
   timeoutMs?: number
   pollMs?: number
-}
-
-interface FtpClient {
-  ftp: { verbose: boolean }
-  access(options: AccessOptions): Promise<unknown>
-  uploadFrom(source: Readable, remotePath: string): Promise<unknown>
-  downloadTo(destination: Writable, remotePath: string): Promise<unknown>
-  close(): void
 }
 
 function companionPath(telemetryPath: string, file: string): string {
@@ -91,7 +85,7 @@ export class SandboxControlBridge {
 
   constructor(
     private readonly config: SandboxControlConfig,
-    private readonly clientFactory: () => FtpClient = () => new Client(),
+    private readonly clientFactory: () => Pick<RemoteFileClient, 'access' | 'uploadFrom' | 'downloadTo' | 'close'> = () => createRemoteFileClient(config.transport ?? 'ftp'),
   ) {
     this.configured = Boolean(config.host && config.user && config.password && config.telemetryPath)
     this.controlPath = companionPath(config.telemetryPath, 'control.txt')
@@ -103,7 +97,7 @@ export class SandboxControlBridge {
   }
 
   async apply(option: string, value: string): Promise<{ requestId: string; value: string; message: string; appliedAt?: number }> {
-    if (!this.configured) throw new Error('Sandbox live control requires the telemetry FTP/FTPS connection')
+    if (!this.configured) throw new Error('Sandbox live control requires the remote server-file connection')
     if (!/^[A-Za-z][A-Za-z0-9_.]*$/.test(option) || option.length > 128) throw new Error('Invalid sandbox option name')
     if (Buffer.byteLength(value, 'utf8') > MAX_VALUE_BYTES) throw new Error('Sandbox option value is too long')
 
@@ -120,13 +114,13 @@ export class SandboxControlBridge {
     const pollMs = this.config.pollMs ?? 500
 
     try {
-      client.ftp.verbose = false
       await client.access({
         host: this.config.host,
         port: this.config.port,
         user: this.config.user,
         password: this.config.password,
         secure: this.config.secure,
+        hostKeySha256: this.config.hostKeySha256,
       })
       await client.uploadFrom(Readable.from(request), this.controlPath)
 
@@ -154,7 +148,7 @@ export class SandboxControlBridge {
       }
       throw new Error('The server companion did not acknowledge the SandboxVars change in time')
     } finally {
-      client.close()
+      await client.close()
     }
   }
 }

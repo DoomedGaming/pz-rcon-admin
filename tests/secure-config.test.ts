@@ -77,6 +77,25 @@ describe('encrypted secure configuration', () => {
     expect(config.PZ_TELEMETRY_FTP_POLL_SECONDS).toBe('5')
   })
 
+  it('uses the SFTP default port and requires a pinned host key', () => {
+    const base = {
+      DASHBOARD_PASSWORD: 'a-long-dashboard-password',
+      PZ_RCON_HOST: '127.0.0.1',
+      PZ_RCON_PORT: 27015,
+      PZ_RCON_PASSWORD: 'a-rcon-password',
+      PZ_TELEMETRY_FILE_TRANSPORT: 'sftp',
+      PZ_TELEMETRY_FTP_HOST: 'sftp.example.test',
+    }
+
+    expect(() => buildInitialSecureConfig(base)).toThrow('host-key fingerprint')
+    const config = buildInitialSecureConfig({
+      ...base,
+      PZ_TELEMETRY_SFTP_HOST_KEY_SHA256: 'SHA256:H2X+5KSiOa1EfIdan/T3vxWRGGoJ6e8kJedtn0XlHhE=',
+    })
+    expect(config.PZ_TELEMETRY_FILE_TRANSPORT).toBe('sftp')
+    expect(config.PZ_TELEMETRY_FTP_PORT).toBe('22')
+  })
+
   it('migrates the unsupported legacy telemetry filename and preserves custom paths', () => {
     const base = {
       DASHBOARD_PASSWORD: 'a-long-dashboard-password',

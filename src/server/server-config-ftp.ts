@@ -1,16 +1,17 @@
-import type { Writable } from 'node:stream'
-import { Client, type AccessOptions } from 'basic-ftp'
 import { parseIni, parseSandboxLua } from './ini.js'
 import { LimitedTextSink } from './limited-text-sink.js'
+import { createRemoteFileClient, type RemoteFileClient, type RemoteFileTransport } from './remote-file-client.js'
 
 const MAX_CONFIG_BYTES = 1024 * 1024
 
 export interface ServerConfigFtpConfig {
+  transport?: RemoteFileTransport
   host: string
   port: number
   user: string
   password: string
-  secure: AccessOptions['secure']
+  secure: boolean | 'implicit'
+  hostKeySha256?: string
   configPath?: string
   sandboxPath?: string
   pollSeconds: number
@@ -33,15 +34,8 @@ export interface ServerConfigFtpState {
   lastError?: string
 }
 
-interface FtpClient {
-  ftp: { verbose: boolean }
-  access(options: AccessOptions): Promise<unknown>
-  downloadTo(destination: Writable, remotePath: string): Promise<unknown>
-  close(): void
-}
-
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'FTP download failed'
+  return error instanceof Error ? error.message : 'Remote file download failed'
 }
 
 export class ServerConfigFtpBridge {
@@ -54,7 +48,7 @@ export class ServerConfigFtpBridge {
   constructor(
     private readonly config: ServerConfigFtpConfig,
     private readonly importUpdate: (update: ServerConfigFtpUpdate) => Promise<void> | void,
-    private readonly clientFactory: () => FtpClient = () => new Client(),
+    private readonly clientFactory: () => Pick<RemoteFileClient, 'access' | 'downloadTo' | 'close'> = () => createRemoteFileClient(config.transport ?? 'ftp'),
   ) {
     this.configured = Boolean(
       config.host
@@ -76,7 +70,7 @@ export class ServerConfigFtpBridge {
     return { ...this.state }
   }
 
-  private async download(client: FtpClient, remotePath: string): Promise<string> {
+  private async download(client: Pick<RemoteFileClient, 'downloadTo'>, remotePath: string): Promise<string> {
     const sink = new LimitedTextSink(MAX_CONFIG_BYTES, 'Server configuration file exceeds 1 MiB')
     await client.downloadTo(sink, remotePath)
     return sink.text()
@@ -89,13 +83,13 @@ export class ServerConfigFtpBridge {
     this.state.lastCheckedAt = new Date().toISOString()
 
     try {
-      client.ftp.verbose = false
       await client.access({
         host: this.config.host,
         port: this.config.port,
         user: this.config.user,
         password: this.config.password,
         secure: this.config.secure,
+        hostKeySha256: this.config.hostKeySha256,
       })
 
       const update: ServerConfigFtpUpdate = {}
@@ -151,7 +145,7 @@ export class ServerConfigFtpBridge {
       this.state.lastError = errorMessage(error)
       return false
     } finally {
-      client.close()
+      await client.close()
       this.inFlight = false
     }
   }

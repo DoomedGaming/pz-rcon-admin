@@ -6,6 +6,7 @@ import { normalizePublicAdminUrl } from '../shared/routes.js'
 import { applySecureConfig } from './secure-config.js'
 import { assertStartupSecurity } from './startup-security.js'
 import { normalizeTelemetryRemotePath } from '../shared/telemetry-path.js'
+import { normalizeRemoteFileTransport } from './remote-file-client.js'
 
 try {
   const envPath = process.env.DASHBOARD_ENV_FILE || '.env'
@@ -25,6 +26,10 @@ const int = (value: string | undefined, fallback: number) => {
   return Number.isInteger(parsed) ? parsed : fallback
 }
 const ftpSecure = (value: string | undefined): boolean | 'implicit' => value === 'implicit' ? 'implicit' : value === 'true'
+const telemetryFileTransport = normalizeRemoteFileTransport(process.env.PZ_TELEMETRY_FILE_TRANSPORT)
+const playerDatabaseFileTransport = normalizeRemoteFileTransport(
+  process.env.PZ_PLAYER_DB_FILE_TRANSPORT || process.env.PZ_TELEMETRY_FILE_TRANSPORT,
+)
 const playerAuthEnabled = process.env.PZ_PLAYER_AUTH_ENABLED === 'true'
 const dashboardPasswordExplicit = Boolean(process.env.DASHBOARD_PASSWORD)
 const dashboardSessionSecretExplicit = Boolean(process.env.DASHBOARD_SESSION_SECRET)
@@ -58,20 +63,24 @@ export const appConfig = {
     : undefined,
   telemetryToken: process.env.PZ_TELEMETRY_TOKEN || '',
   telemetryFtp: {
+    transport: telemetryFileTransport,
     host: process.env.PZ_TELEMETRY_FTP_HOST || '',
-    port: int(process.env.PZ_TELEMETRY_FTP_PORT, 21),
+    port: int(process.env.PZ_TELEMETRY_FTP_PORT, telemetryFileTransport === 'sftp' ? 22 : 21),
     user: process.env.PZ_TELEMETRY_FTP_USER || '',
     password: process.env.PZ_TELEMETRY_FTP_PASSWORD || '',
     secure: ftpSecure(process.env.PZ_TELEMETRY_FTP_SECURE),
+    hostKeySha256: process.env.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 || undefined,
     remotePath: normalizeTelemetryRemotePath(process.env.PZ_TELEMETRY_FTP_PATH),
     pollSeconds: Math.max(5, int(process.env.PZ_TELEMETRY_FTP_POLL_SECONDS, 5)),
   },
   serverConfigFtp: {
+    transport: telemetryFileTransport,
     host: process.env.PZ_TELEMETRY_FTP_HOST || '',
-    port: int(process.env.PZ_TELEMETRY_FTP_PORT, 21),
+    port: int(process.env.PZ_TELEMETRY_FTP_PORT, telemetryFileTransport === 'sftp' ? 22 : 21),
     user: process.env.PZ_TELEMETRY_FTP_USER || '',
     password: process.env.PZ_TELEMETRY_FTP_PASSWORD || '',
     secure: ftpSecure(process.env.PZ_TELEMETRY_FTP_SECURE),
+    hostKeySha256: process.env.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 || undefined,
     configPath: configPath && existsSync(configPath)
       ? undefined
       : process.env.PZ_CONFIG_FTP_PATH || 'Server/servertest.ini',
@@ -81,12 +90,17 @@ export const appConfig = {
     pollSeconds: Math.max(15, int(process.env.PZ_CONFIG_FTP_POLL_SECONDS, 60)),
   },
   playerAuth: {
+    transport: playerDatabaseFileTransport,
     enabled: playerAuthEnabled,
     host: process.env.PZ_PLAYER_DB_FTP_HOST || process.env.PZ_TELEMETRY_FTP_HOST || '',
-    port: int(process.env.PZ_PLAYER_DB_FTP_PORT || process.env.PZ_TELEMETRY_FTP_PORT, 21),
+    port: int(
+      process.env.PZ_PLAYER_DB_FTP_PORT || process.env.PZ_TELEMETRY_FTP_PORT,
+      playerDatabaseFileTransport === 'sftp' ? 22 : 21,
+    ),
     user: process.env.PZ_PLAYER_DB_FTP_USER || process.env.PZ_TELEMETRY_FTP_USER || '',
     password: process.env.PZ_PLAYER_DB_FTP_PASSWORD || process.env.PZ_TELEMETRY_FTP_PASSWORD || '',
     secure: ftpSecure(process.env.PZ_PLAYER_DB_FTP_SECURE || process.env.PZ_TELEMETRY_FTP_SECURE),
+    hostKeySha256: process.env.PZ_PLAYER_DB_SFTP_HOST_KEY_SHA256 || process.env.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 || undefined,
     remotePath: process.env.PZ_PLAYER_DB_FTP_PATH || 'db/servertest.db',
     world: process.env.PZ_PLAYER_DB_WORLD || 'servertest',
   },

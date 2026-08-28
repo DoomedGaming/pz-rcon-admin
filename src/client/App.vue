@@ -679,11 +679,12 @@ const telemetryStatusLabel = computed(() => {
   if (!integration || integration.telemetrySource === 'none') return 'Not configured'
   if (integration.telemetrySource === 'http') return 'HTTP receiver ready'
   if (integration.telemetryConnected) return 'Telemetry synced'
-  return integration.telemetryLastError ? 'FTP needs attention' : 'FTP configured'
+  const protocol = integration.telemetrySource.toUpperCase()
+  return integration.telemetryLastError ? `${protocol} needs attention` : `${protocol} configured`
 })
 const telemetryStatusDetail = computed(() => {
   const integration = overview.value?.integrations
-  if (!integration || integration.telemetrySource === 'none') return 'Install the server exporter and configure FTP'
+  if (!integration || integration.telemetrySource === 'none') return 'Install the server exporter and configure server-file access'
   if (integration.telemetrySource === 'http') return 'Waiting for authenticated bridge data'
   if (integration.telemetryLastError) return integration.telemetryLastError
   if (integration.telemetryLastSyncAt) return `${integration.telemetryPlayers} players · synced ${relativeTime(integration.telemetryLastSyncAt)}`
@@ -1321,7 +1322,7 @@ onBeforeUnmount(() => {
         </template>
 
         <template v-else-if="page === 'mods'">
-          <div class="section-intro"><div><p class="eyebrow">Read-only source of truth</p><h2>Mods & configuration</h2><p>Imported server values are searchable here. Passwords, tokens, and webhooks are always removed before data reaches the browser.</p><p v-if="overview.integrations.configLastError" class="form-error" role="alert">Configuration sync: {{ overview.integrations.configLastError }}</p></div><span :class="['source-badge', { live: overview.integrations.configFile }]">{{ overview.integrations.configSource === 'ftp' ? 'FTP CONFIG' : overview.integrations.configSource === 'local' ? 'LOCAL CONFIG' : 'NO CONFIG FILE' }}</span></div>
+            <div class="section-intro"><div><p class="eyebrow">Read-only source of truth</p><h2>Mods & configuration</h2><p>Imported server values are searchable here. Passwords, tokens, and webhooks are always removed before data reaches the browser.</p><p v-if="overview.integrations.configLastError" class="form-error" role="alert">Configuration sync: {{ overview.integrations.configLastError }}</p></div><span :class="['source-badge', { live: overview.integrations.configFile }]">{{ overview.integrations.configSource === 'ftp' ? 'FTP CONFIG' : overview.integrations.configSource === 'sftp' ? 'SFTP CONFIG' : overview.integrations.configSource === 'local' ? 'LOCAL CONFIG' : 'NO CONFIG FILE' }}</span></div>
           <div class="integration-grid">
             <article class="integration-card"><span class="integration-icon">M</span><div><strong>{{ overview.config.mods.length }} mod IDs</strong><small>Project Zomboid load order</small></div></article>
             <article class="integration-card"><span class="integration-icon">W</span><div><strong>{{ overview.config.workshopItems.length }} Workshop items</strong><small>Steam subscriptions</small></div></article>

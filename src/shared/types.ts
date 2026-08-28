@@ -214,11 +214,11 @@ export interface Overview {
   integrations: {
     configFile: boolean
     sandboxFile: boolean
-    configSource: 'none' | 'local' | 'ftp'
+    configSource: 'none' | 'local' | 'ftp' | 'sftp'
     configLastSyncAt?: string
     configLastError?: string
     telemetry: boolean
-    telemetrySource: 'none' | 'http' | 'ftp'
+    telemetrySource: 'none' | 'http' | 'ftp' | 'sftp'
     telemetryConnected: boolean
     telemetryLastSyncAt?: string
     telemetryLastSnapshotAt?: string

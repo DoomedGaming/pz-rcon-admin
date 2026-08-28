@@ -13,7 +13,7 @@ const { app, poll, rcon, telemetryBridge, serverConfigBridge, playerCredentialVe
 const server = app.listen(appConfig.port, appConfig.host, () => {
   console.log(`Project Zomboid Admin API listening on http://${appConfig.host}:${appConfig.port}`)
   console.log(`RCON mode: ${rcon.getState().mode}`)
-  console.log(`Telemetry mode: ${telemetryBridge.getState().configured ? 'FTP bridge' : appConfig.telemetryToken ? 'HTTP receiver' : 'disabled'}`)
+  console.log(`Telemetry mode: ${telemetryBridge.getState().configured ? `${appConfig.telemetryFtp.transport.toUpperCase()} bridge` : appConfig.telemetryToken ? 'HTTP receiver' : 'disabled'}`)
   console.log(`Player portal: ${playerCredentialVerifier.configured ? 'enabled' : 'disabled'}`)
   if (!setupRequired) {
     for (const warning of appConfig.securityWarnings) console.warn(`Security warning: ${warning}`)

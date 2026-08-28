@@ -20,6 +20,8 @@ export const SECURE_CONFIG_KEYS = [
   'PZ_CONFIG_PATH',
   'PZ_SANDBOX_PATH',
   'PZ_TELEMETRY_TOKEN',
+  'PZ_TELEMETRY_FILE_TRANSPORT',
+  'PZ_TELEMETRY_SFTP_HOST_KEY_SHA256',
   'PZ_TELEMETRY_FTP_HOST',
   'PZ_TELEMETRY_FTP_PORT',
   'PZ_TELEMETRY_FTP_USER',
@@ -31,6 +33,8 @@ export const SECURE_CONFIG_KEYS = [
   'PZ_SANDBOX_FTP_PATH',
   'PZ_PLAYER_AUTH_ENABLED',
   'PZ_PLAYER_SESSION_SECRET',
+  'PZ_PLAYER_DB_FILE_TRANSPORT',
+  'PZ_PLAYER_DB_SFTP_HOST_KEY_SHA256',
   'PZ_PLAYER_DB_FTP_HOST',
   'PZ_PLAYER_DB_FTP_PORT',
   'PZ_PLAYER_DB_FTP_USER',
@@ -142,6 +146,9 @@ export function buildInitialSecureConfig(value: unknown): SecureConfig {
   config.PZ_PLAYER_AUTH_ENABLED = config.PZ_PLAYER_AUTH_ENABLED === 'true' ? 'true' : 'false'
   if (config.PZ_PLAYER_AUTH_ENABLED === 'true') {
     config.PZ_PLAYER_SESSION_SECRET ||= randomBytes(32).toString('base64url')
+    config.PZ_PLAYER_DB_FILE_TRANSPORT = config.PZ_PLAYER_DB_FILE_TRANSPORT === 'sftp'
+      ? 'sftp'
+      : config.PZ_PLAYER_DB_FILE_TRANSPORT === 'ftp' ? 'ftp' : ''
     if (config.PZ_PLAYER_DB_FTP_SECURE) {
       config.PZ_PLAYER_DB_FTP_SECURE = ['true', 'implicit'].includes(config.PZ_PLAYER_DB_FTP_SECURE)
         ? config.PZ_PLAYER_DB_FTP_SECURE
@@ -149,10 +156,19 @@ export function buildInitialSecureConfig(value: unknown): SecureConfig {
     }
     config.PZ_PLAYER_DB_FTP_PATH ||= 'db/servertest.db'
     config.PZ_PLAYER_DB_WORLD ||= 'servertest'
+    const playerTransport = config.PZ_PLAYER_DB_FILE_TRANSPORT || config.PZ_TELEMETRY_FILE_TRANSPORT || 'ftp'
+    const playerHostKey = config.PZ_PLAYER_DB_SFTP_HOST_KEY_SHA256 || config.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 || ''
+    if (playerTransport === 'sftp' && !/^SHA256:[A-Za-z0-9+/]{43}=$/.test(playerHostKey)) {
+      throw new Error('A valid SHA256 SFTP host-key fingerprint is required for player account access')
+    }
   }
   if (config.PZ_TELEMETRY_FTP_HOST) {
     const world = config.PZ_PLAYER_DB_WORLD || 'servertest'
-    config.PZ_TELEMETRY_FTP_PORT ||= '21'
+    config.PZ_TELEMETRY_FILE_TRANSPORT = config.PZ_TELEMETRY_FILE_TRANSPORT === 'sftp' ? 'sftp' : 'ftp'
+    config.PZ_TELEMETRY_FTP_PORT ||= config.PZ_TELEMETRY_FILE_TRANSPORT === 'sftp' ? '22' : '21'
+    if (config.PZ_TELEMETRY_FILE_TRANSPORT === 'sftp' && !/^SHA256:[A-Za-z0-9+/]{43}=$/.test(config.PZ_TELEMETRY_SFTP_HOST_KEY_SHA256 || '')) {
+      throw new Error('A valid SHA256 SFTP host-key fingerprint is required')
+    }
     config.PZ_TELEMETRY_FTP_SECURE = ['true', 'implicit'].includes(config.PZ_TELEMETRY_FTP_SECURE ?? '')
       ? config.PZ_TELEMETRY_FTP_SECURE
       : 'false'

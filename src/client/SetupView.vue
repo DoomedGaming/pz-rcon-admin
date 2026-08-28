@@ -25,6 +25,8 @@ const form = ref({
   configPath: '',
   sandboxPath: '',
   telemetryToken: '',
+  telemetryTransport: 'ftp',
+  telemetryHostKeySha256: '',
   telemetryHost: '',
   telemetryPort: '21',
   telemetryUser: '',
@@ -36,6 +38,8 @@ const form = ref({
   sandboxFtpPath: 'Server/servertest_SandboxVars.lua',
   playerAuthEnabled: false,
   playerSessionSecret: '',
+  playerFileTransport: '',
+  playerHostKeySha256: '',
   playerFtpHost: '',
   playerFtpPort: '',
   playerFtpUser: '',
@@ -98,6 +102,8 @@ async function save() {
           PZ_CONFIG_PATH: form.value.configPath,
           PZ_SANDBOX_PATH: form.value.sandboxPath,
           PZ_TELEMETRY_TOKEN: form.value.telemetryToken,
+          PZ_TELEMETRY_FILE_TRANSPORT: form.value.telemetryTransport,
+          PZ_TELEMETRY_SFTP_HOST_KEY_SHA256: form.value.telemetryHostKeySha256,
           PZ_TELEMETRY_FTP_HOST: form.value.telemetryHost,
           PZ_TELEMETRY_FTP_PORT: form.value.telemetryPort,
           PZ_TELEMETRY_FTP_USER: form.value.telemetryUser,
@@ -109,6 +115,8 @@ async function save() {
           PZ_SANDBOX_FTP_PATH: form.value.sandboxFtpPath,
           PZ_PLAYER_AUTH_ENABLED: String(form.value.playerAuthEnabled),
           PZ_PLAYER_SESSION_SECRET: form.value.playerSessionSecret,
+          PZ_PLAYER_DB_FILE_TRANSPORT: form.value.playerFileTransport,
+          PZ_PLAYER_DB_SFTP_HOST_KEY_SHA256: form.value.playerHostKeySha256,
           PZ_PLAYER_DB_FTP_HOST: form.value.playerFtpHost,
           PZ_PLAYER_DB_FTP_PORT: form.value.playerFtpPort,
           PZ_PLAYER_DB_FTP_USER: form.value.playerFtpUser,
@@ -209,11 +217,13 @@ async function save() {
         <fieldset>
           <legend>Optional server-file access</legend>
           <p class="setup-field-note wide">Read access provides telemetry and configuration. Sandbox live also requires permission to create and update files beside the telemetry snapshot.</p>
-          <label>FTP/FTPS host<input v-model="form.telemetryHost" autocomplete="off" /></label>
+          <label>File protocol<select v-model="form.telemetryTransport"><option value="ftp">FTP or FTPS</option><option value="sftp">SFTP</option></select></label>
+          <label>Server-file host<input v-model="form.telemetryHost" autocomplete="off" /></label>
+          <label v-if="form.telemetryTransport === 'sftp'" class="wide">SFTP host-key fingerprint <small>SHA256 fingerprint supplied by the server host.</small><input v-model="form.telemetryHostKeySha256" autocomplete="off" placeholder="SHA256:..." /></label>
           <label>Port<input v-model="form.telemetryPort" type="number" min="1" max="65535" /></label>
           <label>Username<input v-model="form.telemetryUser" autocomplete="username" /></label>
           <label>Password<input v-model="form.telemetryPassword" type="password" autocomplete="new-password" /></label>
-          <label>Transport<select v-model="form.telemetrySecure"><option value="false">Plain FTP</option><option value="true">Explicit FTPS</option><option value="implicit">Implicit FTPS</option></select></label>
+          <label v-if="form.telemetryTransport === 'ftp'">FTP encryption<select v-model="form.telemetrySecure"><option value="false">Plain FTP</option><option value="true">Explicit FTPS</option><option value="implicit">Implicit FTPS</option></select></label>
           <label>Telemetry file path<input v-model="form.telemetryPath" autocomplete="off" /></label>
           <label>Telemetry poll interval (seconds)<input v-model="form.telemetryPollSeconds" type="number" min="5" /></label>
           <label>Server INI FTP path <small>Refreshed automatically.</small><input v-model="form.configFtpPath" autocomplete="off" /></label>
@@ -223,11 +233,13 @@ async function save() {
           <template v-if="form.playerAuthEnabled">
             <label>Player session secret <small>Leave blank to generate.</small><input v-model="form.playerSessionSecret" type="password" autocomplete="new-password" minlength="32" /></label>
             <label class="wide"><small>Leave the fields below blank to reuse the telemetry file credentials.</small></label>
-            <label>Separate FTP/FTPS host<input v-model="form.playerFtpHost" autocomplete="off" /></label>
+            <label>Separate file protocol<select v-model="form.playerFileTransport"><option value="">Reuse telemetry protocol</option><option value="ftp">FTP or FTPS</option><option value="sftp">SFTP</option></select></label>
+            <label>Separate server-file host<input v-model="form.playerFtpHost" autocomplete="off" /></label>
+            <label v-if="form.playerFileTransport === 'sftp'" class="wide">Separate SFTP host-key fingerprint <small>Leave blank to reuse the telemetry fingerprint.</small><input v-model="form.playerHostKeySha256" autocomplete="off" placeholder="SHA256:..." /></label>
             <label>Separate port<input v-model="form.playerFtpPort" type="number" min="1" max="65535" /></label>
             <label>Separate username<input v-model="form.playerFtpUser" autocomplete="username" /></label>
             <label>Separate password<input v-model="form.playerFtpPassword" type="password" autocomplete="new-password" /></label>
-            <label>Separate transport<select v-model="form.playerFtpSecure"><option value="">Reuse telemetry setting</option><option value="false">Plain FTP</option><option value="true">Explicit FTPS</option><option value="implicit">Implicit FTPS</option></select></label>
+            <label v-if="(form.playerFileTransport || form.telemetryTransport) === 'ftp'">Separate FTP encryption<select v-model="form.playerFtpSecure"><option value="">Reuse telemetry setting</option><option value="false">Plain FTP</option><option value="true">Explicit FTPS</option><option value="implicit">Implicit FTPS</option></select></label>
             <label>Account database path<input v-model="form.playerDbPath" autocomplete="off" /></label>
             <label>World name<input v-model="form.playerDbWorld" autocomplete="off" /></label>
           </template>

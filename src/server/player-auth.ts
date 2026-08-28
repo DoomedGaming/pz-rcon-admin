@@ -3,14 +3,21 @@ import { chmod, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { Client, type AccessOptions } from 'basic-ftp'
 import { compare } from 'bcryptjs'
+import { createRemoteFileClient, type RemoteFileClient, type RemoteFileTransport } from './remote-file-client.js'
 
 const MAX_DATABASE_BYTES = 16 * 1024 * 1024
 const PZ_PASSWORD_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 const DUMMY_PASSWORD_HASH = '$2a$12$O/BFHoDFPrfFaNPAACmWpu1f4Rokb75qcAyMLdEBm/Ygcx802/k92'
 
-export interface PlayerAuthFtpConfig extends AccessOptions {
+export interface PlayerAuthFtpConfig {
+  transport?: RemoteFileTransport
+  host: string
+  port: number
+  user: string
+  password: string
+  secure: boolean | 'implicit'
+  hostKeySha256?: string
   enabled: boolean
   remotePath: string
   world: string
@@ -22,15 +29,7 @@ interface PlayerCredential {
   authType: number
 }
 
-interface FtpClient {
-  ftp: { verbose: boolean }
-  access(options: AccessOptions): Promise<unknown>
-  size(path: string): Promise<number>
-  downloadTo(localPath: string, remotePath: string): Promise<unknown>
-  close(): void
-}
-
-type FtpClientFactory = () => FtpClient
+type RemoteFileClientFactory = () => Pick<RemoteFileClient, 'access' | 'size' | 'downloadTo' | 'close'>
 
 export function projectZomboidPasswordDigest(password: string): string {
   // Build 42 applies ServerWorldDatabase.encrypt (MD5) before PZcrypt's bcrypt check.
@@ -45,7 +44,7 @@ export async function projectZomboidPasswordMatches(password: string, storedHash
 export class PzPlayerCredentialVerifier {
   constructor(
     private readonly config: PlayerAuthFtpConfig,
-    private readonly createClient: FtpClientFactory = () => new Client(),
+    private readonly createClient: RemoteFileClientFactory = () => createRemoteFileClient(config.transport ?? 'ftp'),
   ) {}
 
   get configured(): boolean {
@@ -77,13 +76,13 @@ export class PzPlayerCredentialVerifier {
     let database: DatabaseSync | undefined
 
     try {
-      client.ftp.verbose = false
       await client.access({
         host: this.config.host,
         port: this.config.port,
         user: this.config.user,
         password: this.config.password,
         secure: this.config.secure,
+        hostKeySha256: this.config.hostKeySha256,
       })
       const remoteSize = await client.size(this.config.remotePath)
       if (!Number.isFinite(remoteSize) || remoteSize <= 0 || remoteSize > MAX_DATABASE_BYTES) {
@@ -112,7 +111,7 @@ export class PzPlayerCredentialVerifier {
       return { username: canonicalUsername, passwordHash, authType }
     } finally {
       database?.close()
-      client.close()
+      await client.close()
       await rm(directory, { recursive: true, force: true })
     }
   }
