@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
 
       <div class="player-login-copy">
         <p class="eyebrow">Private survivor access</p>
-        <h1>{{ currentCommunity?.portalTitle ?? 'Your life. Your record.' }}</h1>
+        <h1>{{ currentCommunity?.portalTitle ?? 'Find your way back.' }}</h1>
         <p>{{ currentCommunity?.portalDescription ?? 'Check the server, jump back in, or open your private character record.' }}</p>
       </div>
 
@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
             autofocus
             @input="clearLoginError"
           />
-          <span id="player-username-help" class="field-help">Username casing matters: <code>howop</code> and <code>Howop</code> are different accounts.</span>
+          <span id="player-username-help" class="field-help">Username casing matters: <code>user</code> and <code>User</code> are different accounts.</span>
         </div>
         <div>
           <label for="player-password">Project Zomboid account password</label>
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
         <p v-if="errorMessage" id="player-login-error" class="form-error" role="alert">{{ errorMessage }}</p>
         <p v-else-if="!available" class="form-error" role="status">Player sign-in is not configured on this dashboard.</p>
         <button class="button primary" type="submit" :disabled="busy || !available || !username.trim() || !password">
-          {{ busy ? 'Verifying survivor...' : 'Open survivor record' }} <span>→</span>
+          {{ busy ? 'Verifying survivor...' : 'Open survivor record' }}
         </button>
       </form>
 
@@ -456,8 +456,8 @@ onBeforeUnmount(() => {
       <section class="player-portal-hero">
         <div>
           <p class="eyebrow">Private survivor record</p>
-          <h1>Welcome back, <span>{{ portal.username }}</span>.</h1>
-          <p v-if="portal.player">Here is what the server last saw, with the most useful details first.</p>
+          <h1>{{ portal.username }}</h1>
+          <p v-if="portal.player">Your latest known condition, activity, and position.</p>
           <p v-else>Your account works, but the dashboard has not observed this character yet.</p>
         </div>
         <div class="player-portal-avatar">{{ portal.username.slice(0, 2).toUpperCase() }}</div>

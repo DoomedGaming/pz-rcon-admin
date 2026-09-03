@@ -818,7 +818,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="login-copy">
         <p class="eyebrow">{{ identityAuthenticated ? 'Role restricted' : 'Restricted system' }}</p>
-        <h1>{{ identityAuthenticated ? 'Dashboard access' : 'Administrator' }}<br />required.</h1>
+        <h1>{{ identityAuthenticated ? 'Dashboard access' : 'Administrator access' }}</h1>
         <p v-if="identityAuthenticated">{{ sessionUsername }} is signed in as a User. An administrator must grant Moderator or Admin access before this account can open the control console.</p>
         <p v-else>Sign in through the survivor portal with an authorized Project Zomboid account.</p>
       </div>
@@ -826,7 +826,7 @@ onBeforeUnmount(() => {
         <label for="password">Bootstrap administrator password</label>
         <input id="password" v-model="password" type="password" autocomplete="current-password" autofocus />
         <p v-if="authError" class="form-error">{{ authError }}</p>
-        <button class="button primary" type="submit">Use emergency admin access <span>→</span></button>
+        <button class="button primary" type="submit">Use emergency admin access</button>
       </form>
       <div class="login-footnote-row">
         <p class="login-footnote">Secrets remain on the server and are never sent to the browser.</p>
@@ -863,11 +863,11 @@ onBeforeUnmount(() => {
     <div class="workspace">
       <header class="topbar">
         <div>
-          <p class="breadcrumb">{{ brandName.toUpperCase() }} <span>/</span> {{ navItems.find((item) => item.id === page)?.label.toUpperCase() }}</p>
+          <p class="breadcrumb">{{ brandName }} <span>/</span> Staff console</p>
           <h1>{{ navItems.find((item) => item.id === page)?.label }}</h1>
         </div>
         <div class="topbar-actions">
-          <div class="server-pill">{{ sessionMethod === 'bootstrap' ? 'BOOTSTRAP ADMIN' : `${sessionUsername} · ${sessionRole.toUpperCase()}` }}</div>
+          <div class="server-pill">{{ sessionMethod === 'bootstrap' ? 'Emergency admin' : `${sessionUsername}, ${sessionRole}` }}</div>
           <div class="server-pill"><span :class="['status-dot', { live: overview.connection.connected }]"></span>{{ overview.server.name }}</div>
           <button class="icon-button" title="Refresh live state" :disabled="busy === 'poll'" @click="pollNow">↻</button>
           <a class="button outline compact" href="/">Player portal</a>
@@ -885,24 +885,24 @@ onBeforeUnmount(() => {
 
           <div class="metric-grid">
             <article class="metric-card hero-metric">
-              <div class="metric-head"><span>Survivors online</span><span class="metric-tag">LIVE</span></div>
+              <div class="metric-head"><span>Survivors online</span><span class="metric-tag">Live</span></div>
               <strong>{{ overview.server.onlinePlayers }}<small>/ {{ overview.server.maxPlayers }}</small></strong>
               <div class="capacity-track"><span :style="{ width: `${Math.min(100, (overview.server.onlinePlayers / Math.max(overview.server.maxPlayers, 1)) * 100)}%` }"></span></div>
               <p>{{ overview.server.onlinePlayers ? `${overview.server.onlinePlayers} active in the exclusion zone` : 'The streets are quiet' }}</p>
             </article>
             <article class="metric-card">
-              <div class="metric-head"><span>RCON link</span><span :class="['mini-indicator', { good: overview.connection.connected }]">{{ overview.connection.connected ? 'HEALTHY' : 'DOWN' }}</span></div>
-              <strong class="metric-word">{{ overview.connection.connected ? 'ONLINE' : 'OFFLINE' }}</strong>
+              <div class="metric-head"><span>RCON link</span><span :class="['mini-indicator', { good: overview.connection.connected }]">{{ overview.connection.connected ? 'Healthy' : 'Down' }}</span></div>
+              <strong class="metric-word">{{ overview.connection.connected ? 'Online' : 'Offline' }}</strong>
               <p>RCON polling every {{ overview.connection.pollSeconds }} seconds</p>
             </article>
             <article class="metric-card">
-              <div class="metric-head"><span>Installed mods</span><span class="mini-indicator neutral">CONFIG</span></div>
+              <div class="metric-head"><span>Installed mods</span><span class="mini-indicator neutral">Config</span></div>
               <strong>{{ overview.config.mods.length }}</strong>
               <p>{{ overview.config.workshopItems.length }} Steam Workshop items</p>
             </article>
             <article class="metric-card">
-              <div class="metric-head"><span>World rules</span><span :class="['mini-indicator', overview.server.pvp ? 'danger' : 'neutral']">{{ overview.server.pvp ? 'PVP' : 'PVE' }}</span></div>
-              <strong class="metric-word">{{ overview.config.pauseEmpty ? 'PAUSED' : 'ACTIVE' }}</strong>
+              <div class="metric-head"><span>World rules</span><span :class="['mini-indicator', overview.server.pvp ? 'danger' : 'neutral']">{{ overview.server.pvp ? 'PvP' : 'PvE' }}</span></div>
+              <strong class="metric-word">{{ overview.config.pauseEmpty ? 'Paused' : 'Active' }}</strong>
               <p>{{ overview.config.pauseEmpty ? 'Time pauses while empty' : 'World runs while empty' }}</p>
             </article>
           </div>
@@ -916,7 +916,7 @@ onBeforeUnmount(() => {
               <div class="chart-wrap">
                 <div class="chart-y"><span>{{ chartMaximum }}</span><span>{{ chartMaximum / 2 }}</span><span>0</span></div>
                 <svg viewBox="0 0 600 110" preserveAspectRatio="none" aria-label="Online player activity chart">
-                  <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a7b46a" stop-opacity=".35"/><stop offset="100%" stop-color="#a7b46a" stop-opacity="0"/></linearGradient></defs>
+                  <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--acid)" stop-opacity=".35"/><stop offset="100%" stop-color="var(--acid)" stop-opacity="0"/></linearGradient></defs>
                   <line x1="0" y1="18" x2="600" y2="18" /><line x1="0" y1="59" x2="600" y2="59" /><line x1="0" y1="100" x2="600" y2="100" />
                   <polyline :points="`0,100 ${chartPoints} 600,100`" fill="url(#area)" stroke="none" />
                   <polyline :points="chartPoints" fill="none" class="activity-line" />

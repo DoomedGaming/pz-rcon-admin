@@ -19,7 +19,7 @@ describe('player portal request form', () => {
 
   it('warns on the login form that Project Zomboid usernames are case-sensitive', () => {
     expect(playerPortalSource).toContain('Username casing matters:')
-    expect(playerPortalSource).toContain('<code>howop</code> and <code>Howop</code> are different accounts.')
+    expect(playerPortalSource).toContain('<code>user</code> and <code>User</code> are different accounts.')
     expect(playerPortalSource).toContain("'player-username-help player-login-error'")
   })
 })
