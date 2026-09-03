@@ -150,4 +150,33 @@ describe('Project Zomboid deep telemetry', () => {
     expect(bridge.getState().lastError).toBe('Connection refused')
     expect(JSON.stringify(bridge.getState())).not.toContain('do-not-leak')
   })
+
+  it('releases the poll lock when connection cleanup fails', async () => {
+    const access = vi.fn().mockResolvedValue(undefined)
+    const close = vi.fn()
+      .mockRejectedValueOnce(new Error('SFTP cleanup failed'))
+      .mockResolvedValue(undefined)
+    const client = {
+      access,
+      close,
+      downloadTo: vi.fn(async (destination: Writable) => {
+        await new Promise<void>((resolve, reject) => destination.end(snapshot, (error?: Error | null) => error ? reject(error) : resolve()))
+      }),
+    }
+    const bridge = new TelemetryFtpBridge({
+      transport: 'sftp',
+      host: 'sftp.example.test',
+      port: 22,
+      user: 'telemetry',
+      password: 'secret',
+      secure: false,
+      remotePath: 'Lua/PZRconAdminTelemetry/players.txt',
+      pollSeconds: 5,
+    }, vi.fn(), () => client)
+
+    await expect(bridge.poll()).resolves.toBe(false)
+    expect(bridge.getState()).toMatchObject({ connected: false, lastError: 'SFTP cleanup failed' })
+    await expect(bridge.poll()).resolves.toBe(true)
+    expect(access).toHaveBeenCalledTimes(2)
+  })
 })

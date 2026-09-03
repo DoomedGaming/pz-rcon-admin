@@ -85,4 +85,30 @@ describe('FTP server configuration bridge', () => {
     expect(bridge.getState().lastError).toContain('SandboxVars.lua')
     expect(JSON.stringify(bridge.getState())).not.toContain('do-not-leak')
   })
+
+  it('releases the poll lock when connection cleanup fails', async () => {
+    const access = vi.fn().mockResolvedValue(undefined)
+    const close = vi.fn()
+      .mockRejectedValueOnce(new Error('SFTP cleanup failed'))
+      .mockResolvedValue(undefined)
+    const bridge = new ServerConfigFtpBridge({
+      transport: 'sftp',
+      host: 'sftp.example.test',
+      port: 22,
+      user: 'operator',
+      password: 'secret',
+      secure: false,
+      configPath: 'Server/servertest.ini',
+      pollSeconds: 60,
+    }, vi.fn(), () => ({
+      access,
+      close,
+      downloadTo: vi.fn(async (destination: Writable) => write(destination, ini)),
+    }))
+
+    await expect(bridge.poll()).resolves.toBe(false)
+    expect(bridge.getState()).toMatchObject({ connected: false, lastError: 'SFTP cleanup failed' })
+    await expect(bridge.poll()).resolves.toBe(true)
+    expect(access).toHaveBeenCalledTimes(2)
+  })
 })

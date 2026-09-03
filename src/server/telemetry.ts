@@ -224,6 +224,7 @@ export class TelemetryFtpBridge {
     const client = this.clientFactory()
     const checkedAt = new Date()
     this.state.lastCheckedAt = checkedAt.toISOString()
+    let success = false
 
     try {
       await client.access({
@@ -249,14 +250,21 @@ export class TelemetryFtpBridge {
       }
       this.state.connected = true
       this.state.lastError = undefined
-      return true
+      success = true
     } catch (error) {
       this.state.connected = false
       this.state.lastError = error instanceof Error ? error.message : 'Telemetry FTP sync failed'
-      return false
     } finally {
-      await client.close()
-      this.inFlight = false
+      try {
+        await client.close()
+      } catch (error) {
+        this.state.connected = false
+        this.state.lastError = error instanceof Error ? error.message : 'Telemetry connection cleanup failed'
+        success = false
+      } finally {
+        this.inFlight = false
+      }
     }
+    return success
   }
 }

@@ -30,6 +30,9 @@ export interface RemoteFileClient {
   close(): Promise<void> | void
 }
 
+const SFTP_OPERATION_TIMEOUT_MS = 30_000
+const SFTP_CLOSE_TIMEOUT_MS = 5_000
+
 class FtpRemoteFileClient implements RemoteFileClient {
   private readonly client = new FtpClient()
 
@@ -67,12 +70,35 @@ class FtpRemoteFileClient implements RemoteFileClient {
 class SftpRemoteFileClient implements RemoteFileClient {
   private readonly client = new SftpClient('pz-rcon-admin')
 
+  private forceClose() {
+    const transport = (this.client as unknown as { client?: { destroy?: () => void } }).client
+    transport?.destroy?.()
+  }
+
+  private async withDeadline<T>(operation: Promise<T>, label: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined
+    try {
+      return await Promise.race([
+        operation,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            this.forceClose()
+            reject(new Error(`SFTP ${label} timed out after ${SFTP_OPERATION_TIMEOUT_MS / 1_000} seconds`))
+          }, SFTP_OPERATION_TIMEOUT_MS)
+          timer.unref()
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   access(options: RemoteFileAccessOptions) {
     const expectedHostKey = options.hostKeySha256?.trim().replace(/^SHA256:/, '')
     if (!expectedHostKey) throw new Error('SFTP host-key fingerprint is required')
     const expected = Buffer.from(expectedHostKey, 'base64')
     if (expected.length !== 32) throw new Error('SFTP host-key fingerprint is invalid')
-    return this.client.connect({
+    return this.withDeadline(this.client.connect({
       host: options.host,
       port: options.port,
       username: options.user,
@@ -83,23 +109,23 @@ class SftpRemoteFileClient implements RemoteFileClient {
         const observed = Buffer.from(String(hostKeyHex), 'hex')
         return observed.length === expected.length && timingSafeEqual(observed, expected)
       },
-    })
+    }), 'connection')
   }
 
   downloadTo(destination: Writable | string, remotePath: string) {
-    return this.client.get(remotePath, destination)
+    return this.withDeadline(this.client.get(remotePath, destination), 'download')
   }
 
   uploadFrom(source: Readable, remotePath: string) {
-    return this.client.put(source, remotePath)
+    return this.withDeadline(this.client.put(source, remotePath), 'upload')
   }
 
   async size(remotePath: string) {
-    return (await this.client.stat(remotePath)).size
+    return (await this.withDeadline(this.client.stat(remotePath), 'stat')).size
   }
 
   async list(remotePath: string): Promise<RemoteFileEntry[]> {
-    return (await this.client.list(remotePath)).map((entry) => ({
+    return (await this.withDeadline(this.client.list(remotePath), 'directory listing')).map((entry) => ({
       name: entry.name,
       type: entry.type === '-' ? 'file' : entry.type === 'd' ? 'directory' : 'other',
       size: entry.size,
@@ -108,7 +134,23 @@ class SftpRemoteFileClient implements RemoteFileClient {
   }
 
   async close() {
-    await this.client.end()
+    let timer: NodeJS.Timeout | undefined
+    try {
+      await Promise.race([
+        this.client.end(),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(() => {
+            this.forceClose()
+            resolve()
+          }, SFTP_CLOSE_TIMEOUT_MS)
+          timer.unref()
+        }),
+      ])
+    } catch {
+      this.forceClose()
+    } finally {
+      clearTimeout(timer)
+    }
   }
 }
 

@@ -81,6 +81,7 @@ export class ServerConfigFtpBridge {
     this.inFlight = true
     const client = this.clientFactory()
     this.state.lastCheckedAt = new Date().toISOString()
+    let success = false
 
     try {
       await client.access({
@@ -139,14 +140,21 @@ export class ServerConfigFtpBridge {
       }
       this.state.connected = downloaded > 0
       this.state.lastError = errors.length ? errors.join('; ') : undefined
-      return downloaded > 0 && errors.length === 0
+      success = downloaded > 0 && errors.length === 0
     } catch (error) {
       this.state.connected = false
       this.state.lastError = errorMessage(error)
-      return false
     } finally {
-      await client.close()
-      this.inFlight = false
+      try {
+        await client.close()
+      } catch (error) {
+        this.state.connected = false
+        this.state.lastError = errorMessage(error)
+        success = false
+      } finally {
+        this.inFlight = false
+      }
     }
+    return success
   }
 }

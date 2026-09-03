@@ -1,5 +1,5 @@
 import { PassThrough, Readable } from 'node:stream'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sftp = vi.hoisted(() => ({
   connect: vi.fn().mockResolvedValue(undefined),
@@ -8,6 +8,7 @@ const sftp = vi.hoisted(() => ({
   stat: vi.fn().mockResolvedValue({ size: 1234 }),
   list: vi.fn().mockResolvedValue([{ name: 'server.log', type: '-', size: 42, modifyTime: 123456789 }]),
   end: vi.fn().mockResolvedValue(true),
+  destroy: vi.fn(),
 }))
 
 vi.mock('ssh2-sftp-client', () => ({
@@ -18,6 +19,7 @@ vi.mock('ssh2-sftp-client', () => ({
     stat = sftp.stat
     list = sftp.list
     end = sftp.end
+    client = { destroy: sftp.destroy }
   },
 }))
 
@@ -25,6 +27,7 @@ import { createRemoteFileClient, normalizeRemoteFileTransport } from '../src/ser
 
 describe('remote server-file client', () => {
   beforeEach(() => vi.clearAllMocks())
+  afterEach(() => vi.useRealTimers())
 
   it('keeps FTP as the backward-compatible default', () => {
     expect(normalizeRemoteFileTransport(undefined)).toBe('ftp')
@@ -84,5 +87,28 @@ describe('remote server-file client', () => {
     })).toThrow('fingerprint is invalid')
 
     expect(sftp.connect).not.toHaveBeenCalled()
+  })
+
+  it('aborts an SFTP operation that never settles', async () => {
+    vi.useFakeTimers()
+    sftp.get.mockImplementationOnce(() => new Promise(() => {}))
+    const client = createRemoteFileClient('sftp')
+    const result = expect(client.downloadTo(new PassThrough(), 'World/Lua/PZRconAdminTelemetry/players.txt'))
+      .rejects.toThrow('SFTP download timed out after 30 seconds')
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await result
+    expect(sftp.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('force-closes an SFTP connection when graceful shutdown stalls', async () => {
+    vi.useFakeTimers()
+    sftp.end.mockImplementationOnce(() => new Promise(() => {}))
+    const client = createRemoteFileClient('sftp')
+    const closing = client.close()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    await expect(closing).resolves.toBeUndefined()
+    expect(sftp.destroy).toHaveBeenCalledOnce()
   })
 })
