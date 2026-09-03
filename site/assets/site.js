@@ -36,11 +36,37 @@ document.querySelectorAll('[data-copy-target]').forEach((button) => {
 
 const docsSearch = document.querySelector('[data-docs-search]')
 const docsLinks = [...document.querySelectorAll('[data-docs-link]')]
+const docsGroups = [...document.querySelectorAll('[data-docs-group]')]
+const docsSearchStatus = document.querySelector('[data-docs-search-status]')
 docsSearch?.addEventListener('input', () => {
   const query = docsSearch.value.trim().toLocaleLowerCase()
   docsLinks.forEach((link) => {
-    const matches = !query || link.textContent.toLocaleLowerCase().includes(query)
+    const sectionId = link.getAttribute('href')?.slice(1)
+    const section = sectionId ? document.getElementById(sectionId) : null
+    const searchableText = `${link.textContent} ${section?.textContent || ''}`.toLocaleLowerCase()
+    const matches = !query || searchableText.includes(query)
     link.hidden = !matches
+  })
+  docsGroups.forEach((group) => {
+    group.hidden = !group.querySelector('[data-docs-link]:not([hidden])')
+  })
+  if (docsSearchStatus) {
+    docsSearchStatus.hidden = docsLinks.some((link) => !link.hidden)
+  }
+})
+
+const docsIndexButton = document.querySelector('[data-docs-index-button]')
+const docsIndex = document.querySelector('[data-docs-index]')
+docsIndexButton?.addEventListener('click', () => {
+  const open = docsIndexButton.getAttribute('aria-expanded') === 'true'
+  docsIndexButton.setAttribute('aria-expanded', String(!open))
+  docsIndex?.toggleAttribute('data-open', !open)
+})
+
+docsLinks.forEach((link) => {
+  link.addEventListener('click', () => {
+    docsIndexButton?.setAttribute('aria-expanded', 'false')
+    docsIndex?.removeAttribute('data-open')
   })
 })
 

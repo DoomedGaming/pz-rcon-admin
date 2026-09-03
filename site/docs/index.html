@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Install and configure PZ RCON Admin, telemetry, player sign-in, and a reverse proxy.">
-  <meta name="theme-color" content="#0b0f0c">
-  <title>Documentation — PZ RCON Admin</title>
+  <meta name="theme-color" content="#111c24">
+  <title>Documentation | PZ RCON Admin</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/styles.css">
   <script src="../assets/site.js" defer></script>
 </head>
-<body>
+<body class="docs-page">
   <a class="skip-link" href="#main">Skip to documentation</a>
   <header class="site-header">
     <nav class="site-nav shell" aria-label="Primary navigation">
       <a class="brand" href="../" aria-label="PZ RCON Admin home">
         <span class="brand-mark">PZ</span>
-        <span class="brand-copy"><strong>RCON Admin</strong><small>Survivor operations</small></span>
+        <span class="brand-copy"><strong>RCON Admin</strong><small>Project Zomboid control</small></span>
       </a>
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-button>Menu</button>
       <div class="nav-links" id="site-menu" data-menu>
@@ -31,32 +31,43 @@
   <main id="main">
     <header class="page-hero">
       <div class="shell">
-        <p class="eyebrow">Operator field manual · v0.8.4</p>
-        <h1>Install once.<br><span>Know every part.</span></h1>
-        <p>Deploy the dashboard, complete encrypted first-run setup, connect RCON, and add only the optional integrations your server needs.</p>
+        <p class="eyebrow">Operator guide for v0.8.4</p>
+        <h1>Bring the dashboard online.</h1>
+        <p>Deploy one container, connect RCON, and add only the integrations your server needs. This guide keeps each decision in the order you will meet it.</p>
       </div>
     </header>
 
     <div class="shell docs-layout">
       <aside class="docs-sidebar" aria-label="Documentation sections">
-        <input class="docs-search" type="search" placeholder="Filter sections…" aria-label="Filter documentation sections" data-docs-search>
-        <nav class="docs-nav">
-          <span class="docs-nav-label">Start here</span>
-          <a href="#before-you-start" data-docs-link>Before you start</a>
-          <a href="#quick-start" data-docs-link>Docker quick start</a>
-          <a href="#first-run" data-docs-link>First-run setup</a>
-          <a href="#reverse-proxy" data-docs-link>Reverse proxy</a>
-          <span class="docs-nav-label">Integrations</span>
-          <a href="#telemetry" data-docs-link>Deep telemetry</a>
-          <a href="#player-sign-in" data-docs-link>Player sign-in</a>
-          <a href="#config-files" data-docs-link>Server config files</a>
-          <span class="docs-nav-label">Operations</span>
-          <a href="#settings" data-docs-link>Change settings</a>
-          <a href="#updates" data-docs-link>Updates and backups</a>
-          <a href="#troubleshooting" data-docs-link>Troubleshooting</a>
-          <a href="#reference" data-docs-link>Settings reference</a>
-          <a href="#security" data-docs-link>Security checklist</a>
-        </nav>
+        <button class="docs-index-button" type="button" aria-expanded="false" aria-controls="docs-index" data-docs-index-button>Browse this guide <span>12 sections</span></button>
+        <div class="docs-index-panel" id="docs-index" data-docs-index>
+          <label class="docs-search-label" for="docs-search">Find a topic</label>
+          <input id="docs-search" class="docs-search" type="search" placeholder="Try SFTP or backups" aria-label="Filter documentation sections" data-docs-search>
+          <p class="docs-search-status" hidden data-docs-search-status>No matching sections</p>
+          <nav class="docs-nav">
+            <div class="docs-nav-group" data-docs-group>
+              <span class="docs-nav-label">Start here</span>
+              <a href="#before-you-start" data-docs-link>Before you start</a>
+              <a href="#quick-start" data-docs-link>Docker quick start</a>
+              <a href="#first-run" data-docs-link>First-run setup</a>
+              <a href="#reverse-proxy" data-docs-link>Reverse proxy</a>
+            </div>
+            <div class="docs-nav-group" data-docs-group>
+              <span class="docs-nav-label">Integrations</span>
+              <a href="#telemetry" data-docs-link>Deep telemetry</a>
+              <a href="#player-sign-in" data-docs-link>Player sign-in</a>
+              <a href="#config-files" data-docs-link>Server config files</a>
+            </div>
+            <div class="docs-nav-group" data-docs-group>
+              <span class="docs-nav-label">Operations</span>
+              <a href="#settings" data-docs-link>Change settings</a>
+              <a href="#updates" data-docs-link>Updates and backups</a>
+              <a href="#troubleshooting" data-docs-link>Troubleshooting</a>
+              <a href="#reference" data-docs-link>Settings reference</a>
+              <a href="#security" data-docs-link>Security checklist</a>
+            </div>
+          </nav>
+        </div>
       </aside>
 
       <article class="docs-content">
@@ -428,7 +439,7 @@ curl -i http://127.0.0.1:8788/api/health</code></pre>
 
   <footer class="site-footer">
     <div class="shell footer-grid">
-      <span>Documentation for PZ RCON Admin v0.8.4 · Updated with the project.</span>
+      <span>Documentation for PZ RCON Admin v0.8.4. Updated with the project.</span>
       <div class="footer-links">
         <a href="../">Home</a>
         <a href="https://github.com/DoomedGaming/pz-rcon-admin/issues">Report an issue</a>

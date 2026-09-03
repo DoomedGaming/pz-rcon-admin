@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="PZ RCON Admin is a self-hosted Project Zomboid administration dashboard, player portal, and optional deep telemetry companion.">
-  <meta name="theme-color" content="#0b0f0c">
+  <meta name="theme-color" content="#111c24">
   <meta property="og:title" content="PZ RCON Admin">
   <meta property="og:description" content="Run your Project Zomboid server from one secure, self-hosted control room.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://doomedgaming.github.io/pz-rcon-admin/">
-  <title>PZ RCON Admin — Self-hosted Project Zomboid administration</title>
+  <title>PZ RCON Admin | Self-hosted Project Zomboid administration</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css">
   <script src="assets/site.js" defer></script>
@@ -20,7 +20,7 @@
     <nav class="site-nav shell" aria-label="Primary navigation">
       <a class="brand" href="./" aria-label="PZ RCON Admin home">
         <span class="brand-mark">PZ</span>
-        <span class="brand-copy"><strong>RCON Admin</strong><small>Survivor operations</small></span>
+        <span class="brand-copy"><strong>RCON Admin</strong><small>Project Zomboid control</small></span>
       </a>
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-button>Menu</button>
       <div class="nav-links" id="site-menu" data-menu>
@@ -37,17 +37,17 @@
     <section class="hero">
       <div class="shell hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Self-hosted · Build 42 ready</p>
-          <h1>Run the server.<br><span>Not the gauntlet.</span></h1>
-          <p class="hero-lede">A focused Project Zomboid control room for live RCON operations, survivor support, secure configuration, player history, and optional character telemetry—without handing your credentials to someone else’s service.</p>
+          <p class="eyebrow">Built for Project Zomboid 42</p>
+          <h1>Run the server.<br>Help the survivors.</h1>
+          <p class="hero-lede">A self-hosted desk for live RCON control, survivor support, secure configuration, player history, and optional character telemetry. Your credentials stay on your hardware.</p>
           <div class="hero-actions">
-            <a class="button primary" href="docs/#quick-start">Deploy with Docker</a>
-            <a class="button" href="docs/">Read the setup guide</a>
+            <a class="button primary" href="docs/#quick-start">Open Docker setup</a>
+            <a class="button" href="docs/">Read the operator guide</a>
           </div>
           <div class="hero-proof" aria-label="Project highlights">
-            <span>Encrypted secrets</span>
-            <span>Private by design</span>
-            <span>Noncommercial license</span>
+            <span><b>Local</b> encrypted secrets</span>
+            <span><b>Direct</b> server control</span>
+            <span><b>Private</b> player records</span>
           </div>
         </div>
 
@@ -64,14 +64,14 @@
                 <span>Audit log</span>
               </aside>
               <div class="console-main">
-                <div class="console-heading"><strong>Server overview</strong><span class="live-chip">Connected</span></div>
+                <div class="console-heading"><strong>Night watch</strong><span class="live-chip">Connected</span></div>
                 <div class="metric-row">
                   <div class="metric"><small>RCON</small><strong class="good">Online</strong></div>
                   <div class="metric"><small>Survivors</small><strong>04 / 32</strong></div>
                   <div class="metric"><small>Telemetry</small><strong class="good">Synced</strong></div>
                 </div>
                 <div class="map-panel">
-                  <span class="map-label">Latest survivor positions · Version-matched stable map</span>
+                  <span class="map-label">Latest survivor positions / Rosewood sector</span>
                   <i class="pin one"></i><i class="pin two"></i>
                   <div class="map-card"><strong>Rosewood team</strong>11,956 · 6,806 · z0</div>
                 </div>
@@ -84,27 +84,36 @@
 
     <section class="signal-strip" aria-label="Product summary">
       <div class="shell signal-grid">
-        <div class="signal"><small>Control channel</small><strong>Live RCON</strong></div>
-        <div class="signal"><small>Credentials</small><strong>AES-256-GCM</strong></div>
-        <div class="signal"><small>Deployment</small><strong>Docker / Node</strong></div>
-        <div class="signal"><small>Current release</small><strong>v0.8.4</strong></div>
+        <div class="signal"><small>Control</small><strong>Live RCON</strong></div>
+        <div class="signal"><small>Secrets</small><strong>AES-256-GCM</strong></div>
+        <div class="signal"><small>Runs on</small><strong>Docker or Node</strong></div>
+        <div class="signal"><small>Release</small><strong>v0.8.4</strong></div>
       </div>
     </section>
 
     <section class="section" id="capabilities">
       <div class="shell">
         <div class="section-heading">
-          <p class="eyebrow">One operational surface</p>
-          <h2>The tools you reach for when the server is alive.</h2>
-          <p>Keep routine administration understandable, auditable, and close to the community it serves.</p>
+          <p class="eyebrow">The operator's desk</p>
+          <h2>One place to keep the night moving.</h2>
+          <p>The routine work is close at hand, and sensitive controls stay clearly separated.</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature-card"><span class="feature-number">01 / CONTROL</span><h3>Live administration</h3><p>Poll server status, manage survivor powers and roles, edit SandboxVars without restarting, run guarded commands, save, and shut down safely.</p></article>
-          <article class="feature-card"><span class="feature-number">02 / PEOPLE</span><h3>Survivor records</h3><p>Track observed sessions and playtime, review online state, and help players through a private request center with staff assignment and replies.</p></article>
-          <article class="feature-card"><span class="feature-number">03 / SIGNAL</span><h3>Deep telemetry</h3><p>Add health, skills, position, current powers, server roles, and vehicle key data through the separate credential-free companion.</p></article>
-          <article class="feature-card"><span class="feature-number">04 / MAP</span><h3>Interactive world map</h3><p>See reported survivor positions on the matching Build 42.19 or Build 42.20 stable map. Player views follow their latest movement while staff can review the wider field.</p></article>
-          <article class="feature-card"><span class="feature-number">05 / ACCESS</span><h3>Player portal</h3><p>Let survivors sign in with their Project Zomboid account to open their record, request help, choose a theme, and follow current server status from desktop or mobile.</p></article>
-          <article class="feature-card"><span class="feature-number">06 / TRACE</span><h3>Audited actions</h3><p>Record administrative actions while redacting secret-bearing commands. User, Moderator, and Admin roles keep access intentionally scoped.</p></article>
+        <div class="capability-list">
+          <article class="capability-row">
+            <div><span class="capability-code">Server desk</span><h3>Live control</h3></div>
+            <p>Poll status, manage powers and roles, edit supported SandboxVars without restarting, save the world, and shut down safely.</p>
+            <ul><li>Guarded RCON</li><li>Live settings</li><li>Mod visibility</li></ul>
+          </article>
+          <article class="capability-row">
+            <div><span class="capability-code">Survivor desk</span><h3>People and requests</h3></div>
+            <p>Track sessions and playtime, review online state, and give every player a private place to see records or ask staff for help.</p>
+            <ul><li>Player portal</li><li>Request queue</li><li>Role-aware access</li></ul>
+          </article>
+          <article class="capability-row">
+            <div><span class="capability-code">Field picture</span><h3>Telemetry and maps</h3></div>
+            <p>Add health, skills, position, powers, server roles, and vehicle key data through the separate credential-free companion.</p>
+            <ul><li>Build-matched map</li><li>Five-second polling</li><li>Audited actions</li></ul>
+          </article>
         </div>
       </div>
     </section>
@@ -112,8 +121,8 @@
     <section class="section alt" id="architecture">
       <div class="shell">
         <div class="section-heading">
-          <p class="eyebrow">Simple boundaries</p>
-          <h2>Your server stays the source of truth.</h2>
+          <p class="eyebrow">How data moves</p>
+          <h2>Your game server remains the authority.</h2>
           <p>PZ RCON Admin coordinates the pieces without pretending vanilla RCON exposes data it does not.</p>
         </div>
         <div class="architecture" aria-label="System architecture">
@@ -129,8 +138,8 @@
     <section class="section" id="install">
       <div class="shell">
         <div class="section-heading">
-          <p class="eyebrow">From zero to connected</p>
-          <h2>Start with one container.</h2>
+          <p class="eyebrow">First shift</p>
+          <h2>Bring it online with one container.</h2>
           <p>No plaintext environment file is required. The first-run screen collects and encrypts the values on the server.</p>
         </div>
         <div class="steps">
@@ -138,15 +147,15 @@
           <article class="step"><h3>Open secure setup</h3><p>Use the one-time URL from the container logs, enter RCON credentials, and add optional telemetry or player sign-in.</p></article>
           <article class="step"><h3>Operate</h3><p>The container restarts with encrypted settings. Open the player portal at <code>/</code> or the routine staff console at <code>/mod</code>. Keep <code>/admin</code> for bootstrap and break-glass access.</p></article>
         </div>
-        <div style="margin-top:40px"><a class="button primary" href="docs/#quick-start">Copy the Compose setup</a></div>
+        <div class="section-action"><a class="button primary" href="docs/#quick-start">Open the Compose setup</a></div>
       </div>
     </section>
 
     <section class="section alt" id="security">
       <div class="shell security-panel">
         <div>
-          <p class="eyebrow">Credentials stay home</p>
-          <h2>Built to be self-hosted, not data-hungry.</h2>
+          <p class="eyebrow">Access stays local</p>
+          <h2>Credentials stay on the machine you control.</h2>
         </div>
         <div class="security-list">
           <div class="security-item"><b>✓</b><div><strong>Encrypted first-run configuration</strong><p>Passwords, session keys, FTP credentials, and tokens are encrypted with AES-256-GCM and never returned to the browser after saving.</p></div></div>
@@ -160,8 +169,8 @@
     <section class="cta">
       <div class="shell">
         <div class="cta-card">
-          <h2>Give the apocalypse a control room.</h2>
-          <a class="button" href="docs/">Set up PZ RCON Admin →</a>
+          <div><p class="eyebrow">Operator handoff</p><h2>Put the control desk beside your server.</h2></div>
+          <a class="button" href="docs/">Open the setup guide</a>
         </div>
       </div>
     </section>
@@ -169,7 +178,7 @@
 
   <footer class="site-footer">
     <div class="shell footer-grid">
-      <span>© <span data-current-year>2026</span> DoomiestDoom · Project Zomboid and The Indie Stone are not affiliated with this project.</span>
+      <span>© <span data-current-year>2026</span> DoomiestDoom. Project Zomboid and The Indie Stone are not affiliated with this project.</span>
       <div class="footer-links">
         <a href="https://github.com/DoomedGaming/pz-rcon-admin">Source</a>
         <a href="https://github.com/DoomedGaming/pz-rcon-admin/blob/main/LICENSE.md">License</a>
