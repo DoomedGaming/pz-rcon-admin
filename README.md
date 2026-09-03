@@ -20,7 +20,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release-by-release changes. PZ RCON Admin a
 | In-game roles | Assign the server's current built-in or custom role, or return a survivor to normal Player access | RCON + telemetry companion |
 | Secondary player controls | Block/restore voice and clear a survivor's map symbols | RCON |
 | Player history | First/last observed, session count, observed online time | Dashboard polling |
-| Player portal | Read-only access to a survivor's own history and character telemetry | PZ account DB + dashboard data |
+| Player portal | Private survivor record, character telemetry, support requests, and per-account settings | PZ account DB + dashboard data |
 | Request Center | Private self-service help requests with staff assignment, replies, and status tracking | Local dashboard store + optional telemetry |
 | Discord notifications | New Request Center activity and successful moderation actions, without mirroring the full audit log | Channel webhook |
 | User settings | Per-account Green, Amber, Blue, Violet, or Rose theme with Green as the default | Local dashboard store |
@@ -28,12 +28,12 @@ See [CHANGELOG.md](CHANGELOG.md) for release-by-release changes. PZ RCON Admin a
 | Communication | Server-wide announcements | RCON |
 | Server control | Save, reload options, check mod updates, safe save-then-shutdown | RCON |
 | World control | Helicopter, gunshot, live rain/storm controls, player-targeted lightning/hordes, coordinate-based zombie removal | RCON |
-| Configuration | Searchable `servertest.ini` and `SandboxVars.lua`, with secret redaction | Auto-refreshed FTP/FTPS files or read-only local overrides |
+| Configuration | Searchable `servertest.ini` and `SandboxVars.lua`, with secret redaction | Auto-refreshed FTP/FTPS/SFTP files or read-only local overrides |
 | Live settings | Allowlisted access, chat, PvP, safehouse, visibility, faction, voice, anti-grief, and save options with no restart | RCON `changeoption` |
-| Live SandboxVars | Search, validate, apply, persist, and synchronize scalar `SandboxVars.lua` options without restarting | Telemetry FTP control bridge |
+| Live SandboxVars | Search, validate, apply, persist, and synchronize scalar `SandboxVars.lua` options without restarting | Telemetry server-file control bridge |
 | Mods | Mod IDs, Workshop IDs, and direct Workshop links | Auto-refreshed `servertest.ini` |
 | Audit | Timestamped command and action history with secret-bearing commands redacted | Local dashboard store |
-| Provider operations | Configurable link to the operator's hosting panel | Operator configuration |
+| Provider operations | Configurable hosting-panel link plus an optional guarded GTX restart bridge | Operator configuration + protected bridge API |
 
 ## Make it yours
 
@@ -75,31 +75,34 @@ The dashboard therefore distinguishes:
 
 1. **Live RCON data** — authoritative online state and command results.
 2. **Observed history** — sessions and online duration measured after this dashboard starts polling.
-3. **Deep telemetry** — the separate [PZ RCON Admin Telemetry](https://github.com/DoomedGaming/pz-rcon-admin-telemetry) companion exports the authoritative Project Zomboid server build, health, kills, survived hours, profession, position, traits, skill levels, carried weight, occupied-vehicle key ID, authoritative ability flags, and the server's current role list. It is available either as a directly installed server utility or as a Build 42 Steam Workshop mod. The dashboard retrieves its snapshot through a configured FTP/FTPS endpoint. `/api/telemetry/player` remains available as an authenticated alternative for custom senders.
+3. **Deep telemetry:** the separate [PZ RCON Admin Telemetry](https://github.com/DoomedGaming/pz-rcon-admin-telemetry) companion exports the authoritative Project Zomboid server build, health, kills, survived hours, profession, position, traits, skill levels, carried weight, occupied-vehicle key ID, authoritative ability flags, and the server's current role list. It is available either as a directly installed server utility or as a Build 42 Steam Workshop mod. The dashboard retrieves its snapshot through configured FTP, FTPS, or SFTP access. `/api/telemetry/player` remains available as an authenticated alternative for custom senders.
 
-Hosting-provider operations are separate from RCON. A stopped process cannot be started with RCON. Starting/restarting at the provider level, backups, file management, and account permissions remain in the provider panel. The optional provider link is only a URL; the app stores no hosting-account credentials.
+Hosting-provider operations are separate from RCON. A stopped process cannot be started with RCON. Starting a stopped service, backups, file management, and account permissions normally remain in the provider panel. The provider link stores only a URL. An optional environment-only GTX restart bridge can automate a tightly guarded restart; it uses separate backend credentials and is not part of the browser console.
 
 ## Deep telemetry
 
 Deep telemetry connects two separately maintained components released with the same version number:
 
 1. [PZ RCON Admin Telemetry](https://github.com/DoomedGaming/pz-rcon-admin-telemetry) is a credential-free Project Zomboid Build 42.20+ companion. Choose its `direct-install` package or its `workshop` package—never both. Either version refreshes the JSON snapshot at `Lua/PZRconAdminTelemetry/players.txt`; the Workshop package also includes the connected-client SandboxVars synchronization handler. Build 42 requires the `.txt` extension for Lua-written text files.
-2. The dashboard's built-in FTP bridge retrieves that file from a host that exposes the server files over FTP or FTPS, validates its schema and limits, then updates the survivor registry in one batch.
+2. The dashboard's built-in server-file bridge retrieves that file over FTP, FTPS, or SFTP, validates its schema and limits, then updates the survivor registry in one batch. SFTP requires a pinned SHA-256 host-key fingerprint.
 
 For the direct package, upload `direct-install/media/lua/server/PZRconAdminTelemetry_Server.lua` from the companion repository to `media/lua/server/PZRconAdminTelemetry_Server.lua` in the game server tree. Do **not** add the direct package to `Mods` or `WorkshopItems`. Provider game updates or **Verify game files** may remove this file, so re-check the path after either operation.
 
 For the Workshop package, publish or subscribe to its Steam item, add the numeric Workshop item ID to `WorkshopItems`, and add the Mod ID `PZRconAdminTelemetry` to `Mods`. Remove the direct-install file before enabling the mod. See the companion repository's [direct-install instructions](https://github.com/DoomedGaming/pz-rcon-admin-telemetry/tree/main/direct-install) and [Workshop instructions](https://github.com/DoomedGaming/pz-rcon-admin-telemetry/tree/main/workshop) for the complete procedures.
 
-Enter the FTP or FTPS values supplied by the hosting provider under **Optional server-file access** during first-run setup. The following equivalent environment overrides resemble G-Portal, but any compatible file host works:
+Enter the server-file values supplied by the hosting provider under **Optional server-file access** during first-run setup. The following equivalent environment overrides work with compatible FTP, FTPS, and SFTP hosts:
 
 Telemetry and configuration retrieval need read access. The **Sandbox live** control additionally needs permission to create and update `control.txt` and `control-status.txt` beside the telemetry snapshot; Project Zomboid itself writes the saved SandboxVars file.
 
 ```dotenv
+PZ_TELEMETRY_FILE_TRANSPORT=ftp
 PZ_TELEMETRY_FTP_HOST=your-provider-ftp-host
 PZ_TELEMETRY_FTP_PORT=your-provider-ftp-port
 PZ_TELEMETRY_FTP_USER=your-provider-ftp-user
 PZ_TELEMETRY_FTP_PASSWORD=your-provider-ftp-password
 PZ_TELEMETRY_FTP_SECURE=false
+# Required when PZ_TELEMETRY_FILE_TRANSPORT=sftp.
+# PZ_TELEMETRY_SFTP_HOST_KEY_SHA256=SHA256:your-server-host-key-fingerprint
 PZ_TELEMETRY_FTP_PATH=Lua/PZRconAdminTelemetry/players.txt
 PZ_TELEMETRY_FTP_POLL_SECONDS=5
 PZ_CONFIG_FTP_PATH=Server/servertest.ini
@@ -107,7 +110,7 @@ PZ_SANDBOX_FTP_PATH=Server/servertest_SandboxVars.lua
 PZ_CONFIG_FTP_POLL_SECONDS=60
 ```
 
-Then rebuild or restart the dashboard. It immediately retrieves telemetry, `servertest.ini`, and `SandboxVars.lua`. Telemetry refreshes on `PZ_TELEMETRY_FTP_POLL_SECONDS`, while the two configuration files use `PZ_CONFIG_FTP_POLL_SECONDS`. Changed configuration is applied in memory without a dashboard restart, so mod counts and searchable settings do not become stale. Its Overview and Mods & Settings pages report whether FTP is configured, connected, waiting for the first snapshot, or returning an actionable error. FTP and RCON credentials stay on the backend and are never included in the browser API or server telemetry utility.
+Then rebuild or restart the dashboard. It immediately retrieves telemetry, `servertest.ini`, and `SandboxVars.lua`. Telemetry refreshes on `PZ_TELEMETRY_FTP_POLL_SECONDS`, while the two configuration files use `PZ_CONFIG_FTP_POLL_SECONDS`. Changed configuration is applied in memory without a dashboard restart, so mod counts and searchable settings do not become stale. The Overview and **Mods & config** pages report whether remote access is configured, connected, waiting for the first snapshot, or returning an actionable error. Server-file and RCON credentials stay on the backend and are never included in the browser API or server telemetry utility.
 
 ### Lockstep versions
 
@@ -115,15 +118,20 @@ The dashboard and telemetry companion intentionally use the same semantic versio
 
 ## Player portal
 
-The player portal is the default page at `/`. A survivor signs in with the personal Project Zomboid username and password paired with their account. This is **not** the shared server password. After an existing Admin grants that account the Moderator or Admin dashboard role, the normal console link opens the shared staff route at `/mod`.
+The public landing page is at `/`. It shows server reachability, online count, map, join address, and configured community links before sign-in. A survivor signs in with the personal Project Zomboid username and password paired with their account. This is **not** the shared server password. The legacy `/player` route opens the same portal.
 
-RCON cannot validate player accounts. When enabled, the backend retrieves `db/servertest.db` from the configured FTP/FTPS host into a private temporary directory, finds the exact case-sensitive account in the `whitelist` table, verifies the Build 42 MD5-plus-bcrypt password representation, and immediately removes the database copy. The raw password, stored hash, and database are never returned to the browser or written to dashboard history.
+After sign-in, the player portal has **Survivor record**, **Request center**, and **Settings** pages. An account with the Moderator or Admin dashboard role also receives a console link to `/mod`. Routine staff sessions always use `/mod`; the unlinked `/admin` route is reserved for bootstrap and break-glass access.
+
+RCON cannot validate player accounts. When enabled, the backend retrieves `db/servertest.db` through the configured server-file connection into a private temporary directory, finds the exact case-sensitive account in the `whitelist` table, verifies the Build 42 MD5-plus-bcrypt password representation, and immediately removes the database copy. The raw password, stored hash, and database are never returned to the browser or written to dashboard history.
 
 Enable the portal in first-run setup with the same server-file credentials or separate player-database credentials. Equivalent environment overrides are:
 
 ```dotenv
 PZ_PLAYER_AUTH_ENABLED=true
 PZ_PLAYER_SESSION_SECRET=a-separate-random-string-at-least-32-characters
+PZ_PLAYER_DB_FILE_TRANSPORT=
+# Optional when player authentication uses a separate SFTP host.
+# PZ_PLAYER_DB_SFTP_HOST_KEY_SHA256=SHA256:your-server-host-key-fingerprint
 PZ_PLAYER_DB_FTP_PATH=db/servertest.db
 PZ_PLAYER_DB_WORLD=servertest
 ```
@@ -156,7 +164,7 @@ The Admin-only **Sandbox live** page loads every scalar option currently present
 
 The Workshop companion synchronizes the accepted value to already connected clients. The direct-install variant applies and persists the server value but does not install the client-side handler, so a client-cached option may require survivors to reconnect. Settings that affect only world generation or initial character creation are not retroactive: changing one live cannot rebuild existing map cells or existing characters. Map and Workshop lists remain outside this workflow.
 
-The control and acknowledgement files are `Lua/PZRconAdminTelemetry/control.txt` and `Lua/PZRconAdminTelemetry/control-status.txt`. They contain option names, values, request IDs, and result messages only—never FTP credentials. Access is gated by the same backend-only FTP/FTPS account already used for telemetry; the browser cannot write these files directly.
+The control and acknowledgement files are `Lua/PZRconAdminTelemetry/control.txt` and `Lua/PZRconAdminTelemetry/control-status.txt`. They contain option names, values, request IDs, and result messages, but never server-file credentials. Access is gated by the same backend-only FTP, FTPS, or SFTP account already used for telemetry; the browser cannot write these files directly.
 
 The unauthenticated landing page reports whether RCON is reachable, the current player count, and the configured map. Optional community identity, join details, and links remain generic or hidden unless the operator explicitly sets them:
 
@@ -171,7 +179,7 @@ PZ_PLAYER_ANNOUNCEMENT=Check the group chat before the next session.
 
 Only `http://` and `https://` links are accepted. These values contain no credentials and are returned by `/api/player/session`; do not place private passwords or administration URLs in them.
 
-**Security limitation:** the current G-Portal FTP endpoint does not offer FTPS, so the account database's password hashes cross that connection without transport encryption. Keep password login on localhost or a private VPN unless you accept that risk. If the portal is internet-facing, the website itself must use HTTPS, `DASHBOARD_SECURE_COOKIE=true`, a unique `PZ_PLAYER_SESSION_SECRET`, and a separate bootstrap administrator password. Steam OpenID mapped to the account's SteamID is the preferred future public-login method because players would not enter their game password into the website.
+**Security limitation:** plain FTP does not encrypt the account database in transit. Use FTPS, SFTP with a pinned host key, or a trusted private network. If the portal is internet-facing, the website itself must use HTTPS, `DASHBOARD_SECURE_COOKIE=true`, a unique `PZ_PLAYER_SESSION_SECRET`, and a separate bootstrap administrator password. Steam OpenID mapped to the account's SteamID is the preferred future public-login method because players would not enter their game password into the website.
 
 ## Interactive player map
 
@@ -245,6 +253,8 @@ To preview the full interface without connecting to a live server:
 PZ_DEMO=true npm run dev
 ```
 
+Open <http://127.0.0.1:5173/?preview=survivor> for a development-only signed-in survivor record with sample telemetry. Open <http://127.0.0.1:5173/admin> for the bootstrap administrator entry. The preview middleware exists only in the Vite development server and is not included in the production build.
+
 ## Production
 
 ```bash
@@ -280,7 +290,7 @@ The workflow uses GitHub's built-in token, generates an SBOM and provenance atte
 Available tags are:
 
 - `latest` and `main` for the current default branch;
-- `sha-<commit>` for an immutable source revision;
+- `sha-<commit>` for a commit-addressed source revision;
 - `X.Y.Z` and `X.Y` when matching Git tags such as `v0.1.1` are pushed.
 
 The Compose file uses `ghcr.io/doomedgaming/pz-rcon-admin:latest` by default while retaining the local `build` definition. To deploy the registry image without rebuilding:
@@ -303,7 +313,7 @@ PZ_RCON_ADMIN_IMAGE=ghcr.io/doomedgaming/pz-rcon-admin:X.Y.Z \
 docker compose up -d --no-build dashboard
 ```
 
-FTP/FTPS installs retrieve searchable mod and server configuration automatically. To override FTP with protected local copies, mount them read-only. The host paths are not secrets and can be supplied directly in the shell:
+Remote server-file access retrieves searchable mod and server configuration automatically over FTP, FTPS, or SFTP. To override it with protected local copies, mount them read-only. The host paths are not secrets and can be supplied directly in the shell:
 
 ```bash
 PZ_CONFIG_HOST_PATH=/absolute/host/path/to/servertest.ini \
@@ -321,10 +331,22 @@ docker compose ps
 docker compose logs -f dashboard
 docker compose pull
 docker compose up -d --build
-docker compose down
+docker compose stop dashboard
 ```
 
+Use `docker compose up -d --no-build dashboard` after pulling a published image. Do not use `docker compose down -v` during an update because `-v` deletes the named volume that holds encrypted configuration, its key, player history, roles, requests, preferences, and audit records.
+
 The Compose service binds to `127.0.0.1` by default and the setup form requires a separate dashboard password. To place it behind an HTTPS reverse proxy, change the non-secret `DASHBOARD_BIND_ADDRESS`, enable secure cookies in setup, and keep the dashboard password enabled. Optional environment overrides remain available, but credentials do not need to be present in a Compose env file.
+
+## Optional guarded GTX restart bridge
+
+The internal GTX restart API is for a trusted automation service, not browser access. Keep it behind the reverse proxy or firewall and require a distinct bearer token from a read-only file mounted into the dashboard container.
+
+Configure `PZ_RESTART_BRIDGE_TOKEN_FILE`, `GTX_SERVICE_ID`, `GTX_SERVICE_NAME`, `GTX_PANEL_URL`, `GTX_PANEL_USER`, and `GTX_PANEL_PASSWORD` in the deployment environment. `GTX_PANEL_URL` must use the official GTX panel origin and the exact `/Service/Home/<service-id>` path. The restart flow also needs working RCON and remote access to the Project Zomboid startup-log directory. Set `PZ_STARTUP_LOG_DIR` only when it cannot be derived from the configured server-file paths.
+
+`POST /api/internal/gtx/restart` refuses to contact GTX when RCON fails, any player is connected, another restart is active, the target identity does not match, or a fresh startup-log baseline cannot be captured. It saves the world before requesting the provider restart. A `202` response means the request passed those guards; it does not prove that Project Zomboid has finished starting. The caller must follow the returned attempt ID through `GET /api/internal/gtx/restart/log/<attempt-id>` until a fresh log confirms the expected world, server-started marker, and RCON port. `GET /api/internal/gtx/restart/status` reports the guarded target and current RCON count. All three endpoints require the restart-bridge bearer token and return `Cache-Control: no-store`.
+
+GTX panel credentials are backend-only environment values. They are not available in first-run setup or Configuration, and the server never returns them to the browser. Keep the deployment configuration owner-readable only.
 
 ## Verification
 
@@ -332,7 +354,7 @@ The Compose service binds to `127.0.0.1` by default and the setup form requires 
 npm run check
 ```
 
-This runs Vue/server type checks, unit tests for the player parser, configuration redaction and command builders, then a production build.
+This verifies lockstep versions, runs the unit and HTTP route tests, checks Vue and server TypeScript, and creates the production client and server builds.
 
 ## Local data
 

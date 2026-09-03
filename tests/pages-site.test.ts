@@ -18,6 +18,23 @@ describe('GitHub Pages project site', () => {
     expect(docs).toContain('Lua/PZRconAdminTelemetry/players.txt')
     expect(docs).toContain('3767189432')
     expect(docs).toContain(`v${packageJson.version}`)
+    expect(landing).toContain('routine staff console at <code>/mod</code>')
+    expect(landing).toContain('<code>/admin</code> for bootstrap and break-glass access')
+    expect(docs).toContain('<code>user</code> and <code>User</code> are different accounts')
+    expect(docs).toContain('PZ_TELEMETRY_FILE_TRANSPORT')
+    expect(docs).toContain('SFTP host-key fingerprint')
+    expect(docs).toContain('optional-guarded-gtx-restart-bridge')
+    expect(landing).not.toContain('control console at <code>/admin</code>')
+  })
+
+  it('keeps the environment example aligned with the documented routes and transports', () => {
+    const example = read('.env.example')
+
+    expect(example).toContain('Routine Moderator and Admin access uses /mod.')
+    expect(example).toContain('PZ_TELEMETRY_FILE_TRANSPORT=ftp')
+    expect(example).toContain('PZ_TELEMETRY_SFTP_HOST_KEY_SHA256=SHA256:')
+    expect(example).toContain('PZ_PLAYER_DB_FILE_TRANSPORT=')
+    expect(example).toContain('PZ_RESTART_BRIDGE_TOKEN_FILE=/run/secrets/restart_bridge_token')
   })
 
   it('deploys only the static site through the official Pages artifact workflow', () => {

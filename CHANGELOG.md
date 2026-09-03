@@ -8,6 +8,22 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Added pinned SFTP access for telemetry, server configuration, SandboxVars control, player account databases, and startup logs. SFTP setup requires the server's SHA-256 host-key fingerprint.
+- Added a bearer-protected GTX restart bridge that checks the exact service identity, refuses while players are connected, saves before restart, and exposes fresh Project Zomboid startup-log verification afterward.
+- Added a development-only signed-in survivor preview at `/?preview=survivor` for responsive interface review without a live player account.
+
+### Changed
+
+- Redesigned the public survivor landing page, signed-in survivor record, staff console, and bootstrap administrator entry with clearer status hierarchy, navigation, and responsive layouts.
+- Replaced the login casing reminder's real username example with the generic `user` and `User` pair.
+
+### Fixed
+
+- Bounded SFTP connections, reads, writes, listings, and shutdowns so a stalled transfer cannot hold later telemetry or configuration polls indefinitely.
+- Treated a timeout from only the GTX restart callback as an indeterminate acknowledgement that still requires lifecycle verification, while explicit provider failures continue to fail closed.
+
 ## [0.8.4] - 2026-08-09
 
 ### Added
