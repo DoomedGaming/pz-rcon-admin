@@ -30,7 +30,7 @@ const emptyState = (): StoreState => ({
 export class DashboardStore {
   private state: StoreState
 
-  constructor(private readonly path: string) {
+  constructor(private readonly path: string, private readonly worldStartedAt?: number) {
     this.state = this.load()
   }
 
@@ -129,7 +129,12 @@ export class DashboardStore {
         const current = player.online && player.currentSessionStartedAt
           ? Math.max(0, Math.round((now.getTime() - Date.parse(player.currentSessionStartedAt)) / 1000))
           : 0
-        return { ...player, totalOnlineSeconds: player.totalOnlineSeconds + current }
+        const record = { ...player, totalOnlineSeconds: player.totalOnlineSeconds + current }
+        if (record.telemetry && this.worldStartedAt !== undefined
+          && !(Date.parse(record.telemetry.updatedAt) >= this.worldStartedAt)) {
+          delete record.telemetry
+        }
+        return record
       })
       .sort((a, b) => Number(b.online) - Number(a.online) || b.lastSeenAt.localeCompare(a.lastSeenAt))
   }
@@ -354,14 +359,17 @@ export class DashboardStore {
     return this.state.audit.slice(0, Math.min(Math.max(limit, 1), 500))
   }
 
-  updateTelemetry(username: string, telemetry: Omit<PlayerTelemetry, 'updatedAt'>) {
-    this.updateTelemetryBatch([{ username, telemetry }])
+  updateTelemetry(username: string, telemetry: Omit<PlayerTelemetry, 'updatedAt'>, at = new Date()) {
+    this.updateTelemetryBatch([{ username, telemetry }], at)
   }
 
   updateTelemetryBatch(entries: Array<{ username: string; telemetry: Omit<PlayerTelemetry, 'updatedAt'> }>, at = new Date()) {
+    if (this.worldStartedAt !== undefined && at.getTime() < this.worldStartedAt) return
     const now = at.toISOString()
     for (const { username, telemetry } of entries) {
-      const player = this.state.players[username] ?? {
+      const existing = this.state.players[username]
+      if (existing?.telemetry && Date.parse(existing.telemetry.updatedAt) > at.getTime()) continue
+      const player = existing ?? {
         username,
         online: false,
         firstSeenAt: now,

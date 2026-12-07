@@ -4,6 +4,7 @@ import type { PlayerTelemetry } from '../shared/types.js'
 
 const MAX_SNAPSHOT_BYTES = 512 * 1024
 const MAX_PLAYERS = 256
+const MAX_CLOCK_SKEW_MS = 5 * 60_000
 
 export interface TelemetrySnapshotPlayer {
   username: string
@@ -29,6 +30,7 @@ export interface TelemetryFtpConfig {
   hostKeySha256?: string
   remotePath: string
   pollSeconds: number
+  worldStartedAt?: number
 }
 
 export interface TelemetryBridgeState {
@@ -187,11 +189,37 @@ export function parseTelemetrySnapshot(text: string): TelemetrySnapshot {
   }
 }
 
-function timestampToDate(timestamp: number): Date {
+export function parseWorldStartedAt(value: string | undefined): number | undefined {
+  if (!value?.trim()) return undefined
+  const text = value.trim()
+  const date = new Date(text)
+  const canonical = text.includes('.') ? text : text.replace(/Z$/, '.000Z')
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(text)
+    || !Number.isFinite(date.getTime())
+    || date.toISOString() !== canonical) {
+    throw new Error('PZ_WORLD_STARTED_AT must be an ISO UTC timestamp ending in Z')
+  }
+  return date.getTime()
+}
+
+function timestampToDate(timestamp: unknown): Date {
+  if (typeof timestamp !== 'number' || !Number.isSafeInteger(timestamp) || timestamp <= 0) {
+    throw new Error('generatedAt must be a positive Unix timestamp')
+  }
   const milliseconds = timestamp > 10_000_000_000 ? timestamp : timestamp * 1000
   const date = new Date(milliseconds)
   if (!Number.isFinite(date.getTime())) throw new Error('generatedAt is outside the supported date range')
+  if (milliseconds > Date.now() + MAX_CLOCK_SKEW_MS) throw new Error('generatedAt is more than five minutes in the future')
   return date
+}
+
+export function playerTelemetryObservedAt(generatedAt: unknown, worldStartedAt?: number): Date {
+  if (generatedAt === undefined && worldStartedAt === undefined) return new Date()
+  const observedAt = timestampToDate(generatedAt)
+  if (worldStartedAt !== undefined && observedAt.getTime() < worldStartedAt) {
+    throw new Error('Snapshot predates the current world')
+  }
+  return observedAt
 }
 
 export class TelemetryFtpBridge {
@@ -238,11 +266,13 @@ export class TelemetryFtpBridge {
       const sink = new LimitedTextSink(MAX_SNAPSHOT_BYTES, 'Telemetry snapshot exceeds 512 KiB')
       await client.downloadTo(sink, this.config.remotePath)
       const snapshot = parseTelemetrySnapshot(sink.text())
-      this.state.serverVersion = snapshot.serverVersion
+      const observedAt = timestampToDate(snapshot.generatedAt)
       const snapshotKey = `${snapshot.generatedAt}:${snapshot.players.length}`
-      if (snapshotKey !== this.lastSnapshotKey) {
-        const observedAt = timestampToDate(snapshot.generatedAt)
+      const lastObservedAt = this.state.lastSnapshotAt ? Date.parse(this.state.lastSnapshotAt) : 0
+      const earliestAccepted = Math.max(this.config.worldStartedAt ?? 0, lastObservedAt)
+      if (snapshotKey !== this.lastSnapshotKey && observedAt.getTime() >= earliestAccepted) {
         await this.importSnapshot(snapshot, observedAt)
+        this.state.serverVersion = snapshot.serverVersion
         this.lastSnapshotKey = snapshotKey
         this.state.lastSyncAt = new Date().toISOString()
         this.state.lastSnapshotAt = observedAt.toISOString()

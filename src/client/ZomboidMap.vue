@@ -75,10 +75,11 @@ function coordinates(position: WorldPosition): string {
   return `${position.x.toFixed(1)}, ${position.y.toFixed(1)}, z${position.z.toFixed(0)}`
 }
 
-function mapSourcePositionUrl(position: WorldPosition): string {
+const selectedPositionUrl = computed(() => {
   const worldMap = activeWorldMap.value
-  return worldMap ? worldMapPositionUrl(worldMap, position) : '#'
-}
+  const marker = selectedMarker.value
+  return worldMap && marker ? worldMapPositionUrl(worldMap, marker.position) : undefined
+})
 
 function clearLoadTimer() {
   window.clearTimeout(loadTimer)
@@ -109,7 +110,7 @@ function tileSource(worldMap: WorldMapDefinition): OpenSeadragon.TileSource {
 
 function initializeMap() {
   const worldMap = activeWorldMap.value
-  if (viewer || !worldMap || !mapElement.value || !markers.value.length) return
+  if (viewer || !worldMap || !mapElement.value) return
   mapError.value = ''
   mapReady.value = false
   viewer = OpenSeadragon({
@@ -131,7 +132,7 @@ function initializeMap() {
     syncOverlays()
     fitMarkers(true)
     loadTimer = window.setTimeout(() => {
-      if (!mapReady.value) mapError.value = 'Map imagery is temporarily unavailable. Coordinates remain available below.'
+      if (!mapReady.value) mapError.value = 'Map imagery is temporarily unavailable.'
     }, 10_000)
   })
   viewer.addHandler('tile-loaded', () => {
@@ -140,7 +141,7 @@ function initializeMap() {
     clearLoadTimer()
   })
   viewer.addHandler('open-failed', () => {
-    mapError.value = 'Map imagery could not be opened. Coordinates remain available below.'
+    mapError.value = 'Map imagery could not be opened.'
     clearLoadTimer()
   })
 }
@@ -183,7 +184,11 @@ function syncOverlays() {
 }
 
 function fitMarkers(immediately = false) {
-  if (!viewer?.isOpen() || !markers.value.length) return
+  if (!viewer?.isOpen()) return
+  if (!markers.value.length) {
+    viewer.viewport.goHome(immediately)
+    return
+  }
   const image = viewer.world.getItemAt(0)
   if (!image) return
 
@@ -249,19 +254,14 @@ watch(() => activeWorldMap.value?.id, async (nextMapId, previousMapId) => {
 })
 
 watch(markers, async (nextMarkers, previousMarkers) => {
-  if (!nextMarkers.length) {
-    destroyViewer()
-    selectedUsername.value = ''
-    return
-  }
-  if (!selectedUsername.value || !nextMarkers.some((marker) => marker.username === selectedUsername.value)) {
-    selectedUsername.value = nextMarkers[0].username
+  if (!nextMarkers.some((marker) => marker.username === selectedUsername.value)) {
+    selectedUsername.value = nextMarkers[0]?.username ?? ''
   }
   await nextTick()
   if (!viewer) initializeMap()
   else syncOverlays()
 
-  if (!previousMarkers?.length) {
+  if (Boolean(previousMarkers?.length) !== Boolean(nextMarkers.length)) {
     fitMarkers(true)
     return
   }
@@ -270,7 +270,7 @@ watch(markers, async (nextMarkers, previousMarkers) => {
   // administrator who is reviewing or panning across several locations.
   if (followedUsername.value) {
     const nextFollowed = nextMarkers.find((marker) => marker.username === followedUsername.value)
-    const previousFollowed = previousMarkers.find((marker) => marker.username === followedUsername.value)
+    const previousFollowed = previousMarkers?.find((marker) => marker.username === followedUsername.value)
     if (nextFollowed && markerMoved(nextFollowed, previousFollowed)) focusMarker(nextFollowed.username)
   }
   // markers is a computed that always builds fresh arrays, so a reference
@@ -294,29 +294,20 @@ onBeforeUnmount(destroyViewer)
       </div>
     </header>
 
-    <div v-if="!positionedPlayers.length" class="world-map-empty">
-      <span>⌖</span>
-      <div><strong>No position reported yet</strong><p>The map will appear after the next deep telemetry snapshot includes a location.</p></div>
-    </div>
-
-    <div v-else-if="!activeWorldMap" class="world-map-empty">
+    <div v-if="!activeWorldMap" class="world-map-empty">
       <span>?</span>
-      <div v-if="serverVersion"><strong>No matching base map</strong><p>The server reports {{ serverVersion }}, but this dashboard supports only Build 42.19 and Build 42.20 maps.</p></div>
-      <div v-else><strong>Waiting for server build</strong><p>The map will appear after telemetry reports whether the server uses Build 42.19 or Build 42.20.</p></div>
-    </div>
-
-    <div v-else-if="!markers.length" class="world-map-empty">
-      <span>↗</span>
-      <div><strong>Position is outside this base map</strong><p>The coordinate is preserved below, but it cannot be placed on the {{ activeWorldMap.buildLabel }} map.</p></div>
+      <div v-if="serverVersion"><strong>No matching base map</strong><p>The dashboard has no base map for server build {{ serverVersion }}.</p></div>
+      <div v-else><strong>Waiting for server build</strong><p>The map will appear when telemetry reports a supported server build.</p></div>
     </div>
 
     <template v-else>
       <div class="world-map-toolbar" aria-label="Map controls">
-        <div class="world-map-legend"><span class="live"></span> Online <span class="last-known"></span> Last known</div>
+        <div v-if="markers.length" class="world-map-legend"><span class="live"></span> Online <span class="last-known"></span> Offline</div>
+        <span v-else class="world-map-legend">{{ positionedPlayers.length ? 'Reported locations are outside this map' : 'No position reported yet' }}</span>
         <div class="world-map-buttons">
           <button type="button" aria-label="Zoom out" title="Zoom out" @click="zoom(0.7)">−</button>
           <button type="button" aria-label="Zoom in" title="Zoom in" @click="zoom(1.4)">+</button>
-          <button type="button" @click="fitMarkers()">Fit {{ markers.length === 1 ? 'survivor' : 'all' }}</button>
+          <button type="button" @click="fitMarkers()">{{ markers.length === 0 ? 'Show whole map' : markers.length === 1 ? 'Fit survivor' : 'Fit all' }}</button>
         </div>
       </div>
 
@@ -327,7 +318,7 @@ onBeforeUnmount(destroyViewer)
         <span class="world-map-floor">TOP VIEW · Z shown per survivor</span>
       </div>
 
-      <div class="world-map-roster" aria-label="Mapped survivors">
+      <div v-if="markers.length" class="world-map-roster" aria-label="Mapped survivors">
         <button
           v-for="marker in markers"
           :key="marker.username"
@@ -345,27 +336,27 @@ onBeforeUnmount(destroyViewer)
         <div>
           <small>Selected survivor</small>
           <strong>{{ selectedMarker.username }}</strong>
-          <span>{{ selectedMarker.online ? 'Online position' : 'Offline · last known position' }}</span>
+          <span>{{ selectedMarker.online ? 'Online' : 'Offline' }} · last reported position</span>
         </div>
         <dl>
           <div><dt>Coordinates</dt><dd>{{ coordinates(selectedMarker.position) }}</dd></div>
           <div><dt>Health</dt><dd>{{ selectedMarker.health !== undefined ? `${selectedMarker.health.toFixed(1)}%` : '—' }}</dd></div>
           <div><dt>Snapshot</dt><dd>{{ relativeTime(selectedMarker.updatedAt) }}</dd></div>
         </dl>
-        <a :href="mapSourcePositionUrl(selectedMarker.position)" target="_blank" rel="noreferrer">Open on {{ activeWorldMap.positionMapName }} ↗</a>
+        <a v-if="selectedPositionUrl" :href="selectedPositionUrl" target="_blank" rel="noreferrer">Open on {{ activeWorldMap.positionMapName }} ↗</a>
       </section>
     </template>
 
     <div v-if="outsideCoverage.length" class="world-map-outside">
       <strong>Outside mapped bounds</strong>
-      <span v-for="player in outsideCoverage" :key="player.username">{{ player.username }} · {{ coordinates(player.telemetry!.position!) }}</span>
+      <span v-for="player in outsideCoverage" :key="player.username">{{ player.username }} · {{ coordinates(player.telemetry!.position!) }} · {{ relativeTime(player.telemetry!.updatedAt) }}</span>
     </div>
 
     <footer class="world-map-attribution">
-      <span v-if="activeWorldMap">{{ activeWorldMap.buildLabel }} base map selected from server {{ serverVersion }}; custom-map areas may appear blank.</span>
+      <span v-if="activeWorldMap">{{ activeWorldMap.buildLabel }} base game terrain. Workshop maps may differ.</span>
       <span v-else>Base map unavailable until a supported server build is reported.</span>
       <span class="world-map-credits">
-        <span v-if="activeWorldMap">Map source: <a :href="activeWorldMap.mapSourceUrl" target="_blank" rel="noreferrer">{{ activeWorldMap.mapSourceName }}</a> · Community viewer: <a :href="activeWorldMap.positionMapUrl" target="_blank" rel="noreferrer">{{ activeWorldMap.positionMapName }}</a>.</span>
+        <span v-if="activeWorldMap">Map source: <a :href="activeWorldMap.mapSourceUrl" target="_blank" rel="noreferrer">{{ activeWorldMap.mapSourceName }}</a><template v-if="activeWorldMap.positionMapUrl"> · Community viewer: <a :href="activeWorldMap.positionMapUrl" target="_blank" rel="noreferrer">{{ activeWorldMap.positionMapName }}</a></template>.</span>
         <span>Thanks to The Indie Stone for creating <a href="https://projectzomboid.com/" target="_blank" rel="noreferrer">Project Zomboid</a>, which made this possible. This is an unofficial fan production for non-commercial purposes made under the <a href="https://projectzomboid.com/blog/support/terms-conditions/" target="_blank" rel="noreferrer">Indie Stone Terms</a>.</span>
       </span>
     </footer>

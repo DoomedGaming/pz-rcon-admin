@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import express, { type Request, type Response } from 'express'
 import type { DashboardRole, Overview, PlayerPortalLanding, PlayerPortalOverview, PlayerTelemetry, SandboxSettingsSnapshot } from '../shared/types.js'
 import { isSupportRequestStatus, normalizeSupportRequestInput, normalizeSupportRequestMessage } from '../shared/support-requests.js'
-import { isValidWorldMapTile, worldMapById, worldMapUpstreamTileUrl } from '../shared/world-map.js'
+import { isValidWorldMapTile, worldMapById, worldMapUpstreamTile } from '../shared/world-map.js'
 import { createAuth, createPlayerAuth, safeEqual } from './auth.js'
 import { appConfig } from './config.js'
 import { buildDefinedCommand, buildPlayerCommand, buildPlayerTeleportToPositionCommand, commandDefinitions, isModeratorPlayerAction, validateDefinedCommandOutput, validateModerationReason, validatePlayerActionOutput, validateRawCommand, type PlayerAction } from './commands.js'
@@ -18,7 +18,7 @@ import { PzRconService } from './rcon.js'
 import { DashboardStore } from './store.js'
 import { editableSecureConfigState, updateEditableSecureConfig } from './configuration-editor.js'
 import { buildInitialSecureConfig, loadSecureConfig, saveSecureConfig } from './secure-config.js'
-import { normalizePlayerTelemetry, TelemetryFtpBridge } from './telemetry.js'
+import { normalizePlayerTelemetry, playerTelemetryObservedAt, TelemetryFtpBridge } from './telemetry.js'
 import { ServerConfigFtpBridge } from './server-config-ftp.js'
 import { normalizeSandboxValue, SandboxControlBridge, sandboxSettingsFromValues } from './sandbox-control.js'
 import { DiscordModerationNotifier, type ModerationNotification } from './discord-moderation.js'
@@ -52,7 +52,7 @@ function parseTrustProxy(value: string): boolean | number | string {
 
 export function createDashboardServer(options: CreateDashboardServerOptions) {
   const app = express()
-  const store = new DashboardStore(appConfig.dataPath)
+  const store = new DashboardStore(appConfig.dataPath, appConfig.worldStartedAt)
   const rcon = new PzRconService(appConfig.rcon)
   const auth = createAuth(appConfig.dashboardPassword, appConfig.sessionSecret, appConfig.secureCookie)
   const playerAuth = createPlayerAuth(appConfig.playerSessionSecret, appConfig.secureCookie)
@@ -433,7 +433,9 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
       }
 
       if (!body) {
-        const upstream = await fetch(worldMapUpstreamTileUrl(worldMap, level, x, y), {
+        const tile = worldMapUpstreamTile(worldMap, level, x, y)
+        if (!tile) return response.status(404).end()
+        const upstream = await fetch(tile.url, {
           headers: { 'User-Agent': 'PZ-RCON-Admin/0.1 map tile gateway' },
           redirect: 'error',
           signal: AbortSignal.timeout(8_000),
@@ -442,8 +444,8 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
 
         const upstreamContentType = upstream.headers.get('content-type')?.split(';')[0]
         const contentLength = Number(upstream.headers.get('content-length') ?? 0)
-        if (upstreamContentType !== worldMap.upstreamContentType || contentLength > MAX_MAP_TILE_BYTES) return response.status(502).end()
-        contentType = worldMap.upstreamContentType
+        if (upstreamContentType !== tile.contentType || contentLength > MAX_MAP_TILE_BYTES) return response.status(502).end()
+        contentType = tile.contentType
         body = Buffer.from(await upstream.arrayBuffer())
       }
 
@@ -647,7 +649,8 @@ export function createDashboardServer(options: CreateDashboardServerOptions) {
     if (!username) return response.status(400).json({ error: 'username is required' })
     try {
       const telemetry = normalizePlayerTelemetry(request.body?.telemetry)
-      store.updateTelemetry(username, telemetry)
+      const observedAt = playerTelemetryObservedAt(request.body?.generatedAt, appConfig.worldStartedAt)
+      store.updateTelemetry(username, telemetry, observedAt)
       store.addAudit({ category: 'telemetry', action: 'player-update', target: username, success: true })
       response.json({ ok: true })
     } catch (error) {

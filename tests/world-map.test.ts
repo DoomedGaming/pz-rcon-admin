@@ -9,11 +9,12 @@ import {
   worldMapPositionUrl,
   worldMapTileGrid,
   worldMapTilePath,
-  worldMapUpstreamTileUrl,
+  worldMapUpstreamTile,
 } from '../src/shared/world-map.js'
 
 const map419 = WORLD_MAPS['42.19']
 const map420 = WORLD_MAPS['42.20']
+const map422 = WORLD_MAPS['42.22']
 const mapComponentSource = readFileSync(new URL('../src/client/ZomboidMap.vue', import.meta.url), 'utf8')
 
 describe('Project Zomboid world map helpers', () => {
@@ -21,15 +22,19 @@ describe('Project Zomboid world map helpers', () => {
     expect(worldMapForServerVersion('42.19.1')).toBe(map419)
     expect(worldMapForServerVersion('42.20.0')).toBe(map420)
     expect(worldMapForServerVersion(' 42.20 ')).toBe(map420)
+    expect(worldMapForServerVersion('42.22')).toBe(map422)
+    expect(worldMapForServerVersion('42.22.2')).toBe(map422)
     expect(worldMapForServerVersion('42.21.0')).toBeUndefined()
+    expect(worldMapForServerVersion('42.23')).toBeUndefined()
     expect(worldMapForServerVersion('')).toBeUndefined()
     expect(worldMapForServerVersion()).toBeUndefined()
     expect(worldMapById('42.19')).toBe(map419)
     expect(worldMapById('42.20')).toBe(map420)
+    expect(worldMapById('42.22')).toBe(map422)
     expect(worldMapById('../42.20')).toBeUndefined()
   })
 
-  it.each([map419, map420])('accepts only finite positions inside $buildLabel bounds', (worldMap) => {
+  it.each([map419, map420, map422])('accepts only finite positions inside $buildLabel bounds', (worldMap) => {
     expect(isWorldPositionMapped(worldMap, { x: 0, y: 0, z: 0 })).toBe(true)
     expect(isWorldPositionMapped(worldMap, { x: worldMap.width - 0.001, y: worldMap.height - 0.001, z: 30 })).toBe(true)
 
@@ -42,7 +47,7 @@ describe('Project Zomboid world map helpers', () => {
     expect(isWorldPositionMapped(worldMap, { x: 0, y: 0, z: Number.NaN })).toBe(false)
   })
 
-  it.each([map419, map420])('calculates the $buildLabel Deep Zoom tile grid', (worldMap) => {
+  it.each([map419, map420, map422])('calculates the $buildLabel Deep Zoom tile grid', (worldMap) => {
     expect(worldMapTileGrid(worldMap, worldMap.minLevel)).toEqual({ columns: 1, rows: 1 })
     expect(worldMapTileGrid(worldMap, 13)).toEqual({ columns: 20, rows: 16 })
     expect(worldMapTileGrid(worldMap, 14)).toEqual({ columns: 39, rows: 32 })
@@ -53,7 +58,7 @@ describe('Project Zomboid world map helpers', () => {
     expect(worldMapTileGrid(worldMap, 12.5)).toBeUndefined()
   })
 
-  it.each([map419, map420])('rejects tile coordinates outside the $buildLabel grid', (worldMap) => {
+  it.each([map419, map420, map422])('rejects tile coordinates outside the $buildLabel grid', (worldMap) => {
     expect(isValidWorldMapTile(worldMap, 15, 0, 0)).toBe(true)
     expect(isValidWorldMapTile(worldMap, 15, 77, 62)).toBe(true)
     expect(isValidWorldMapTile(worldMap, 15, 78, 62)).toBe(false)
@@ -67,13 +72,17 @@ describe('Project Zomboid world map helpers', () => {
 
   it('builds versioned same-origin and allowlisted upstream tile paths', () => {
     expect(worldMapTilePath(map419, 15, 46, 26)).toBe('/map-tiles/42.19/15/46_26.webp')
-    expect(worldMapUpstreamTileUrl(map419, 15, 46, 26)).toBe(
-      'https://map.projectzomboid.com/maps/42.19.0/base_top/layer0_files/15/46_26.webp',
-    )
+    expect(worldMapUpstreamTile(map419, 15, 46, 26)).toEqual({
+      url: 'https://map.projectzomboid.com/maps/42.19.0/base_top/layer0_files/15/46_26.webp',
+      contentType: 'image/webp',
+    })
     expect(worldMapTilePath(map420, 15, 46, 26)).toBe('/map-tiles/42.20/15/46_26.png')
-    expect(worldMapUpstreamTileUrl(map420, 15, 46, 26)).toBe(
-      'https://map.projectzomboid.com/maps/42.20.0/base_top/layer0_files/15/46_26.jpg',
-    )
+    expect(worldMapUpstreamTile(map420, 15, 46, 26)).toEqual({
+      url: 'https://map.projectzomboid.com/maps/42.20.0/base_top/layer0_files/15/46_26.jpg',
+      contentType: 'image/jpeg',
+    })
+    expect(worldMapTilePath(map422, 15, 46, 26)).toBe('/map-tiles/42.22/15/46_26.png')
+    expect(worldMapUpstreamTile(map422, 15, 46, 26)).toBeUndefined()
   })
 
   it('builds provider map links with the selected version and rounded coordinates', () => {
@@ -83,6 +92,7 @@ describe('Project Zomboid world map helpers', () => {
     expect(worldMapPositionUrl(map420, { x: 10.4, y: 20.49, z: 3 }, 14.6)).toBe(
       'https://fanmap42.com/?10x20x15',
     )
+    expect(worldMapPositionUrl(map422, { x: 10, y: 20, z: 0 })).toBeUndefined()
   })
 
   it('does not render a guessed map when the server build is absent or unsupported', () => {

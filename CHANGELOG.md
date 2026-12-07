@@ -21,6 +21,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Restored the survivor and staff maps on Build 42.22 with terrain from the matching game installation. Players can browse the map before their first position arrives.
+- Added a world start time for servers that retain their player accounts across a wipe. Character records, map markers, and new support requests can now exclude observations from a previous world.
 - Bounded SFTP connections, reads, writes, listings, and shutdowns so a stalled transfer cannot hold later telemetry or configuration polls indefinitely.
 - Treated a timeout from only the GTX restart callback as an indeterminate acknowledgement that still requires lifecycle verification, while explicit provider failures continue to fail closed.
 

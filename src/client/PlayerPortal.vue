@@ -488,9 +488,11 @@ onBeforeUnmount(() => {
           <article><small>Last known location</small><strong>{{ positionLabel }}</strong></article>
           <article><small>Character data</small><strong>{{ portal.player.telemetry ? relativeTime(portal.player.telemetry.updatedAt) : 'Pending' }}</strong></article>
         </section>
+      </template>
 
-        <ZomboidMap :players="mapPlayers" :server-version="portal.server.serverVersion" audience="player" :follow-username="portal.player?.username" />
+      <ZomboidMap :players="mapPlayers" :server-version="portal.server.serverVersion" audience="player" :follow-username="portal.username" />
 
+      <template v-if="portal.player">
         <section class="player-portal-metrics player-activity-metrics" aria-label="Survivor activity summary">
           <article><small>Sessions observed</small><strong>{{ portal.player.sessionCount }}</strong></article>
           <article><small>Observed playtime</small><strong>{{ formatDuration(portal.player.totalOnlineSeconds) }}</strong></article>

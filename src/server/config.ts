@@ -7,6 +7,7 @@ import { applySecureConfig } from './secure-config.js'
 import { assertStartupSecurity } from './startup-security.js'
 import { normalizeTelemetryRemotePath } from '../shared/telemetry-path.js'
 import { normalizeRemoteFileTransport } from './remote-file-client.js'
+import { parseWorldStartedAt } from './telemetry.js'
 
 try {
   const envPath = process.env.DASHBOARD_ENV_FILE || '.env'
@@ -33,6 +34,7 @@ const secretFile = (path: string | undefined): string => {
 }
 const ftpSecure = (value: string | undefined): boolean | 'implicit' => value === 'implicit' ? 'implicit' : value === 'true'
 const telemetryFileTransport = normalizeRemoteFileTransport(process.env.PZ_TELEMETRY_FILE_TRANSPORT)
+const worldStartedAt = parseWorldStartedAt(process.env.PZ_WORLD_STARTED_AT)
 const playerDatabaseFileTransport = normalizeRemoteFileTransport(
   process.env.PZ_PLAYER_DB_FILE_TRANSPORT || process.env.PZ_TELEMETRY_FILE_TRANSPORT,
 )
@@ -61,6 +63,7 @@ export const appConfig = {
   port: int(process.env.PORT, 8787),
   production: process.env.NODE_ENV === 'production',
   secureConfig,
+  worldStartedAt,
   dashboardPassword,
   sessionSecret: dashboardSessionSecret,
   playerSessionSecret: process.env.PZ_PLAYER_SESSION_SECRET || dashboardSessionSecret,
@@ -79,6 +82,7 @@ export const appConfig = {
     : undefined,
   telemetryToken: process.env.PZ_TELEMETRY_TOKEN || '',
   telemetryFtp: {
+    worldStartedAt,
     transport: telemetryFileTransport,
     host: process.env.PZ_TELEMETRY_FTP_HOST || '',
     port: int(process.env.PZ_TELEMETRY_FTP_PORT, telemetryFileTransport === 'sftp' ? 22 : 21),

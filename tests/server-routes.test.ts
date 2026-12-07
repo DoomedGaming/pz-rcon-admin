@@ -69,6 +69,10 @@ beforeAll(async () => {
   writeFileSync(join(localTileDirectory, '46_26.png'), localTileBytes)
   writeFileSync(join(localTileDirectory, '47_26.png'), Buffer.alloc(1_048_577))
 
+  const local422Directory = join(mapTileRoot, '42.22', '15')
+  mkdirSync(local422Directory, { recursive: true })
+  writeFileSync(join(local422Directory, '44_26.png'), localTileBytes)
+
   // The env above must be set before the config module first loads.
   const { createDashboardServer } = await import('../src/server/app.js')
   const { app, setupRequired } = createDashboardServer({
@@ -136,7 +140,7 @@ describe('dashboard HTTP surface', () => {
   it('rejects staff endpoints and map tiles without a session', async () => {
     const overview = await request('/api/overview')
     expect(overview.status).toBe(401)
-    const tile = await request('/map-tiles/b42-19/0/0_0.webp')
+    const tile = await request('/map-tiles/42.22/15/44_26.png')
     expect(tile.status).toBe(401)
   })
 
@@ -153,12 +157,12 @@ describe('dashboard HTTP surface', () => {
     expect(body.connection.mode).toBe('demo')
   })
 
-  it('serves an authenticated local Build 42.20 tile with private browser caching', async () => {
+  it.each(['42.20/15/46_26.png', '42.22/15/44_26.png'])('serves authenticated local tile %s with private browser caching', async (tilePath) => {
     const sessionCookie = await dashboardSessionCookie()
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('local tiles must not contact the fallback'))
 
     try {
-      const response = await nativeFetch(`${baseUrl}/map-tiles/42.20/15/46_26.png`, {
+      const response = await nativeFetch(`${baseUrl}/map-tiles/${tilePath}`, {
         headers: { cookie: sessionCookie },
       })
       expect(response.status).toBe(200)
@@ -166,6 +170,20 @@ describe('dashboard HTTP surface', () => {
       expect(response.headers.get('cache-control')).toBe('private, max-age=86400, stale-while-revalidate=604800')
       expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin')
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(localTileBytes)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it('returns 404 for a missing Build 42.22 tile even when another build has that tile', async () => {
+    const sessionCookie = await dashboardSessionCookie()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no upstream for Build 42.22'))
+    try {
+      const response = await nativeFetch(`${baseUrl}/map-tiles/42.22/15/46_26.png`, {
+        headers: { cookie: sessionCookie },
+      })
+      expect(response.status).toBe(404)
       expect(fetchSpy).not.toHaveBeenCalled()
     } finally {
       fetchSpy.mockRestore()

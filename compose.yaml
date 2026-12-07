@@ -20,6 +20,7 @@ services:
       HOST: 0.0.0.0
       PORT: 8787
       DATA_PATH: /app/data/dashboard.json
+      PZ_WORLD_STARTED_AT: ${PZ_WORLD_STARTED_AT:-}
       PZ_SECURE_CONFIG_DIR: /app/data/secure-config
     volumes:
       - zomboid-admin-data:/app/data
